@@ -5,9 +5,19 @@
    حتى لا يرى المصلي نصًا قديمًا مخزّنًا يظنه بثًا حيًا.
    ============================================================================ */
 
-const CACHE_VERSION = 'mosque-app-v1';
+const CACHE_VERSION = 'mosque-app-v3';
+// كاش البيانات الكبيرة منفصل ومش بيتمسح مع تحديث الواجهة — عشان التحديث مايخليش 25 ميجا تتنزل تاني.
+// لو عدّلت quran-data.json أو hadith-data.json فعلًا، غيّر الرقم ده بس.
+const DATA_CACHE = 'mosque-data-v1';
 const APP_SHELL = [
     './musalli.html',
+    './screen.html',
+    './daily.json',
+    './js/config.js',
+    './js/detect-engine.js',
+    './js/live-client.js',
+    './js/screen-app.js',
+    './css/screen.css',
     './css/tokens.css',
     './css/base.css',
     './css/components.css',
@@ -42,7 +52,7 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
     event.waitUntil(
         caches.keys().then((keys) => Promise.all(
-            keys.filter((k) => k !== CACHE_VERSION).map((k) => caches.delete(k))
+            keys.filter((k) => k !== CACHE_VERSION && k !== DATA_CACHE).map((k) => caches.delete(k))
         ))
     );
     self.clients.claim();
@@ -57,16 +67,15 @@ self.addEventListener('fetch', (event) => {
         return; // اترك المتصفح يتعامل معها مباشرة من الشبكة (لا caches.match ولا respondWith)
     }
 
-    // بيانات القرآن/الحديث كبيرة الحجم ونادرًا ما تتغيّر — نخزّنها بعد أول تحميل ناجح (stale-while-revalidate)
+    // بيانات القرآن/الحديث: من الكاش أولًا ونهائيًا (cache-first) — بتتنزل مرة واحدة بس في عمر التطبيق
     if (url.pathname.endsWith('quran-data.json') || url.pathname.endsWith('hadith-data.json')) {
         event.respondWith(
-            caches.open(CACHE_VERSION).then(async (cache) => {
+            caches.open(DATA_CACHE).then(async (cache) => {
                 const cached = await cache.match(event.request);
-                const networkFetch = fetch(event.request).then((res) => {
-                    if (res.ok) cache.put(event.request, res.clone());
-                    return res;
-                }).catch(() => cached);
-                return cached || networkFetch;
+                if (cached) return cached;
+                const res = await fetch(event.request);
+                if (res.ok) cache.put(event.request, res.clone());
+                return res;
             })
         );
         return;

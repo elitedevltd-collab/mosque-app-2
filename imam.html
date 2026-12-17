@@ -39,6 +39,14 @@
 
         <!-- ===== عناصر التحكم — تظهر فقط بعد نجاح تسجيل الدخول ===== -->
         <section class="card card-pad" id="app-controls" style="display:none;">
+            <div class="session-bar">
+                <div id="mosque-name" class="mosque-name"></div>
+                <div id="session-state" class="session-state">⚪ لا توجد خطبة جارية</div>
+                <button id="start-session-btn" class="btn btn-primary btn-block" onclick="startSession()">▶️ بدء الخطبة (يمسح شاشات المصلين ويبدأ جلسة جديدة)</button>
+                <button id="end-session-btn" class="btn btn-secondary btn-block" style="display:none;" onclick="endSession()">⏹️ إنهاء الخطبة</button>
+                <div id="usage-stats" class="usage-stats"></div>
+            </div>
+            <hr class="imam-divider">
             <p class="publish-hint">الخيار 1: اكتب النص العربي واضغط نشر</p>
             <label class="visually-hidden" for="admin-input">نص الخطبة</label>
             <textarea id="admin-input" class="textarea" placeholder="اكتب نص الخطبة هنا... مثلاً: اتقوا الله عباد الله"></textarea>
@@ -50,11 +58,19 @@
             <button id="voice-btn" class="btn btn-voice btn-block" onclick="toggleVoice()">🎙️ تشغيل الميكروفون والبث الفوري</button>
             <div id="live-arabic" class="live-box">الميكروفون مغلق حالياً...</div>
 
+            <hr class="imam-divider">
+            <p class="publish-hint">📖 الآيات والأحاديث المكتشفة (تظهر للمصلين تلقائيًا — اضغط إخفاء لو الكشف غلط)</p>
+            <div id="detect-status" class="detect-status"></div>
+            <div id="detections-list" class="detections-list"><div class="det-empty">لم يُكتشف شيء بعد</div></div>
+
             <button class="btn btn-secondary btn-block" onclick="signOutImam()" style="margin-top:var(--space-md);">🚪 تسجيل الخروج</button>
         </section>
     </div>
 
+    <script src="./js/config.js"></script>
+    <script src="./js/detect-engine.js"></script>
     <script src="./js/imam-auth.js"></script>
+    <script src="./js/imam-live.js"></script>
     <script src="./js/imam-app.js"></script>
 </body>
 </html>

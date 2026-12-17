@@ -11,55 +11,26 @@ let lastInterimText = '';       // آخر نص "جزئي" (لسه ماوصلش i
 
 async function checkFirebaseConnection() {
     const statusEl = document.getElementById('fb-status');
-    if (FIREBASE_CONFIG.databaseURL.includes('YOUR-PROJECT-ID')) {
-        statusEl.textContent = '⚠️ لم تربط مشروع Firebase الخاص بك بعد — عدّل FIREBASE_CONFIG أعلى الكود';
-        statusEl.style.color = 'var(--color-danger)';
-        return;
-    }
+    if (!currentMosque) { statusEl.textContent = 'سجّل الدخول للبدء'; statusEl.style.color = 'var(--color-text-faint)'; return; }
     if (isRecording && sendFailStreak > 0) return;
     try {
-        const res = await fetch(sermonUrl());
-        if (res.ok) {
-            statusEl.textContent = '✅ متصل بقاعدة بيانات Firebase';
-            statusEl.style.color = 'var(--color-success)';
-        } else {
-            statusEl.textContent = '⚠️ تعذّر الاتصال — تحقق من الرابط وقواعد الأمان في Firebase';
-            statusEl.style.color = 'var(--color-danger)';
-        }
+        const res = await fetch(dbUrl(DB_PATHS.channel(currentMosque.id, 'ar') + '/status'));
+        statusEl.textContent = res.ok ? '✅ متصل بقاعدة البيانات' : '⚠️ تعذّر الاتصال — تحقق من قواعد الأمان (database.rules.json)';
+        statusEl.style.color = res.ok ? 'var(--color-success)' : 'var(--color-danger)';
     } catch (e) {
-        statusEl.textContent = '⚠️ تعذّر الاتصال — تحقق من الرابط وقواعد الأمان في Firebase';
+        statusEl.textContent = '⚠️ لا يوجد اتصال بالإنترنت';
         statusEl.style.color = 'var(--color-danger)';
     }
 }
 
-async function sendToCloud(text) {
-    if(!text.trim()) return;
-    if (!authState.idToken) { showLoginGate('يجب تسجيل الدخول أولاً قبل نشر أي نص.'); return; }
-    const statusEl = document.getElementById('fb-status');
-    try {
-        const res = await fetch(sermonUrl(), { method: 'PUT', body: JSON.stringify({ text: text, timestamp: Date.now() }) });
-        if (res.status === 401 || res.status === 403) {
-            const refreshed = await refreshIdToken();
-            if (refreshed) return sendToCloud(text);
-            throw new Error('HTTP ' + res.status + ' — الجلسة غير صالحة');
-        }
-        if (!res.ok) throw new Error('HTTP ' + res.status);
-        lastSendOkAt = Date.now();
-        sendFailStreak = 0;
-        if (statusEl) {
-            statusEl.textContent = '✅ البث يصل الآن للمصلين';
-            statusEl.style.color = 'var(--color-success)';
-        }
-    } catch (e) {
-        sendFailStreak++;
-        console.error('sendToCloud failed', e);
-        if (statusEl) {
-            statusEl.textContent = '🔴 فشل إرسال البث! تحقق من الإنترنت أو قواعد أمان Firebase (فشل ' + sendFailStreak + ' مرة متتالية)';
-            statusEl.style.color = 'var(--color-danger)';
-        }
-    }
+// v3: الإرسال بقى خط نشر كامل (عربي → ترجمة → كشف → أرشيف) — راجع js/imam-live.js
+function sendToCloud(text) { return publishSegment(text); }
+function publishText() {
+    const input = document.getElementById('admin-input');
+    const txt = input.value;
+    if (!txt.trim()) return;
+    publishSegment(txt).then(() => { input.value = ''; });
 }
-function publishText() { const txt = document.getElementById('admin-input').value; if(!txt.trim()) return; sendToCloud(txt); }
 
 if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
