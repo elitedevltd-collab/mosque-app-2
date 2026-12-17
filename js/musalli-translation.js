@@ -1,92 +1,61 @@
 /* ============================================================================
-   بوابة المصلّي — خدمة الترجمة (Worker → Google → MyMemory) + ذاكرة تخزين مؤقت
-   منطق مطابق تمامًا للنسخة السابقة — فقط أُعيد تنظيمه في ملف مستقل
+   بوابة المصلّي — عرض البث الحي (v3)
+   ----------------------------------------------------------------------------
+   الموبايل مبقاش بيترجم ولا بيكشف آيات — بيعرض بس اللي جهاز الإمام نشره على قناة لغته.
+   النتيجة: نفس الترجمة عند كل الناس، صفر استهلاك لحصة الترجمة من الموبايلات، وتشغيل أسرع.
    ============================================================================ */
 
-// ذاكرة تخزين مؤقت للترجمات — لو نفس الجملة (زي آية شائعة) اتذكرت أكتر من مرة، منترجمهاش تاني
-const translationCache = new Map();
+let liveChannel = null;
+let lastRenderedSeq = -1;
+let lastSid = null;
 
-async function translateViaWorker(text, targetLang) {
-    if (!TRANSLATE_WORKER_URL) throw new Error('Worker not configured');
-    const headers = { 'Content-Type': 'application/json' };
-    if (WORKER_SHARED_SECRET) headers['X-Worker-Secret'] = WORKER_SHARED_SECRET;
-    const response = await fetch(TRANSLATE_WORKER_URL, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({ text, targetLang })
-    });
-    if (!response.ok) throw new Error('Worker HTTP ' + response.status);
-    const data = await response.json();
-    const translated = (data && data.translated || '').trim();
-    if (!translated) throw new Error('Worker returned an empty translation');
-    return translated;
+function currentLang() { return document.getElementById('lang-select').value; }
+
+function startLive() {
+    liveChannel = new LiveChannel(getMosqueId(), currentLang(), renderLiveState);
+    liveChannel.open();
 }
 
-async function translateViaGoogle(text, targetLang) {
-    const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=ar&tl=${targetLang}&dt=t&q=${encodeURIComponent(text)}`;
-    const response = await fetch(url);
-    if (!response.ok) throw new Error('Google HTTP ' + response.status);
-    const data = await response.json();
-    let translated = "";
-    data[0].forEach(s => { if (s[0]) translated += s[0]; });
-    translated = translated.trim();
-    if (!translated) throw new Error('Google returned an empty translation');
-    return translated;
-}
+function renderLiveState(state, info) {
+    const out = document.getElementById('translation-output');
+    if (info && info.reset) { lastRenderedSeq = -1; out.innerText = '…'; renderQuotes({}); return; }
 
-async function translateViaMyMemory(text, targetLang) {
-    const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(text)}&langpair=ar|${targetLang}`;
-    const response = await fetch(url);
-    if (!response.ok) throw new Error('MyMemory HTTP ' + response.status);
-    const data = await response.json();
-    const translated = (data && data.responseData && data.responseData.translatedText || '').trim();
-    if (!translated) throw new Error('MyMemory returned an empty translation');
-    return translated;
-}
+    // خطبة جديدة → نمسح اللي قبلها
+    if (state.sid && state.sid !== lastSid) { lastSid = state.sid; lastRenderedSeq = -1; }
 
-// بيجرّب خدمة، ولو فشلت ينتقل فورًا لخدمة مختلفة (مش نفس الخدمة تاني) — لو الخدمة الأساسية واقعة
-// فعلاً (مش عطل عابر)، إعادة المحاولة عليها هي بتضاعف تأخير الترجمة اللي المصلي حاسس بيه من غير فايدة.
-// بنرجع نجرب الخدمة الأولى تاني في الآخر فقط كفرصة أخيرة لو كل البدائل فشلت.
-async function googleTranslate(text, targetLang) {
-    const cacheKey = `${targetLang}::${text}`;
-    if (translationCache.has(cacheKey)) return translationCache.get(cacheKey);
-
-    const providers = TRANSLATE_WORKER_URL
-        ? [translateViaWorker, translateViaGoogle, translateViaMyMemory, translateViaWorker]
-        : [translateViaGoogle, translateViaMyMemory, translateViaGoogle];
-    let lastError;
-    for (const provider of providers) {
-        try {
-            const translated = await provider(text, targetLang);
-            translationCache.set(cacheKey, translated);
-            return translated;
-        } catch (e) {
-            lastError = e;
-            await new Promise(r => setTimeout(r, 200));
-        }
+    if (state.status === 'ended') {
+        out.innerText = state.text ? state.text : '—';
+        setLiveLabel('ended');
+    } else if (!state.text) {
+        out.innerText = state.status === 'live' ? 'The sermon has started… / بدأت الخطبة…' : 'Waiting for the speech to begin...';
+    } else if (state.seq !== lastRenderedSeq) {
+        lastRenderedSeq = state.seq;
+        out.innerText = state.text;
+        out.classList.remove('flash'); void out.offsetWidth; out.classList.add('flash');
     }
-    throw lastError;
+    renderQuotes(state);
 }
 
-// معرّف الطلب الحالي — يمنع استجابة قديمة بطيئة من الكتابة فوق نتيجة أحدث ظهرت بالفعل
-let latestRequestId = 0;
-
-async function runTranslation(text) {
-    const myRequestId = ++latestRequestId;
-    const targetLang = document.getElementById('lang-select').value;
-    const outputBox = document.getElementById('translation-output');
-
-    try {
-        const translated = await googleTranslate(text, targetLang);
-        if (myRequestId !== latestRequestId) return;
-        outputBox.innerText = translated || '—';
-        outputBox.classList.remove('flash');
-        void outputBox.offsetWidth; // إعادة تشغيل الأنيميشن من الصفر
-        outputBox.classList.add('flash');
-    } catch (e) {
-        if (myRequestId === latestRequestId) outputBox.innerText = '⚠️ تعذّرت الترجمة';
+function renderQuotes(state) {
+    const log = document.getElementById('quran-hadith-log');
+    const quotes = sortedQuotes(state);
+    log.innerHTML = '';
+    if (!quotes.length) {
+        log.innerHTML = '<div class="qh-empty" id="qh-empty">لم تُذكر آية قرآنية أو حديث نبوي حتى الآن...</div>';
+        return;
     }
-
-    // مربع القرآن والحديث مستقل تمامًا عن مربع الترجمة — لا يبطئه ولا يتأثر به
-    detectAndLogQuranHadith(text, targetLang);
+    for (const q of quotes) {
+        const item = document.createElement('div');
+        item.className = 'qh-item ' + (q.type === 'quran' ? 'quran' : 'hadith');
+        item.innerHTML = '<div class="qh-badge"></div><div class="qh-arabic"></div><div class="qh-translation"></div><div class="qh-note"></div>';
+        // كل النصوص بتتكتب textContent — مفيش أي HTML جاي من الشبكة بيتنفّذ
+        item.querySelector('.qh-badge').textContent = (q.type === 'quran' ? '📖 آية قرآنية — ' : '✨ حديث نبوي — ') + (q.src || '');
+        item.querySelector('.qh-arabic').textContent = q.type === 'quran' ? `﴾ ${q.ar} ﴿` : `« ${q.ar} »`;
+        const trEl = item.querySelector('.qh-translation');
+        if (q.tr) trEl.textContent = q.tr; else trEl.remove();
+        item.querySelector('.qh-note').textContent = !q.tr ? ''
+            : q.v ? 'ترجمة معتمدة • Verified translation'
+            : 'ترجمة آلية تقريبية — يُرجى الرجوع للمصدر • Machine translation';
+        log.appendChild(item);
+    }
 }

@@ -80,19 +80,8 @@ function updateClock() {
     el.textContent = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
 }
 
-function showHadithOfDay() {
-    if (!localDbReady || !hadithEntries.length) return;
-    const dayIndex = Math.floor(Date.now() / 86400000); // نفس الحديث طوال اليوم، يتغيّر يوميًا
-    const h = hadithEntries[dayIndex % hadithEntries.length];
-    const box = document.getElementById('hadith-of-day');
-    const textEl = document.getElementById('hod-text');
-    const sourceEl = document.getElementById('hod-source');
-    if (!box || !textEl || !sourceEl) return;
-    const shortSource = h.bn.replace('صحيح ', '');
-    textEl.textContent = `"${h.a}"`;
-    sourceEl.textContent = `رواه ${shortSource}`;
-    box.style.display = 'block';
-}
+// حديث اليوم بقى بيتعرض من loadDailyContent() في musalli-quran-hadith.js
+function showHadithOfDay() {}
 
 // أيام الصيام المستحبة: الإثنين والخميس القادمين + الأيام البيض (13-14-15 من الشهر الهجري الحالي)
 function nextWeekday(targetDow) { // 0=الأحد ... 1=الإثنين ... 4=الخميس

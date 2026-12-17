@@ -1,0 +1,72 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+
+    "mosques": {
+      "$mid": {
+        ".read": true,
+        ".write": false
+      }
+    },
+
+    "admins": {
+      "$mid": {
+        "$uid": {
+          ".read": "auth != null && auth.uid === $uid",
+          ".write": false
+        }
+      }
+    },
+
+    "userMosques": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": false
+      }
+    },
+
+    "live": {
+      "$mid": {
+        ".write": "auth != null && root.child('admins').child($mid).child(auth.uid).val() === true",
+        "ch": {
+          "$lang": {
+            ".read": true,
+            ".validate": "$lang.matches(/^(ar|en|ur|bn|id|tr|fr|fa|ha|so)$/)",
+            "status": { ".validate": "newData.isString() && newData.val().matches(/^(live|idle|ended)$/)" },
+            "sid": { ".validate": "newData.isString() && newData.val().length <= 40" },
+            "seq": { ".validate": "newData.isNumber() && newData.val() >= 0" },
+            "text": { ".validate": "newData.isString() && newData.val().length <= 3000" },
+            "ts": { ".validate": "newData.isNumber() && newData.val() <= now + 60000" },
+            "q": {
+              "$qid": {
+                ".validate": "newData.hasChildren(['type', 'ar', 'src', 'o'])",
+                "type": { ".validate": "newData.isString() && newData.val().matches(/^(quran|hadith)$/)" },
+                "ar": { ".validate": "newData.isString() && newData.val().length <= 6000" },
+                "src": { ".validate": "newData.isString() && newData.val().length <= 200" },
+                "tr": { ".validate": "newData.isString() && newData.val().length <= 8000" },
+                "v": { ".validate": "newData.isBoolean()" },
+                "o": { ".validate": "newData.isNumber()" },
+                "$other": { ".validate": false }
+              }
+            },
+            "$other": { ".validate": false }
+          }
+        },
+        "$other": { ".validate": false }
+      }
+    },
+
+    "sessions": {
+      "$mid": {
+        ".read": "auth != null && root.child('admins').child($mid).child(auth.uid).val() === true",
+        ".write": "auth != null && root.child('admins').child($mid).child(auth.uid).val() === true",
+        "$sid": {
+          "$seq": {
+            ".validate": "newData.hasChildren(['ar', 'ts']) && newData.child('ar').isString() && newData.child('ar').val().length <= 3000"
+          }
+        }
+      }
+    }
+  }
+}
