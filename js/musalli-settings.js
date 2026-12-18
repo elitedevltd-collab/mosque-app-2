@@ -3,15 +3,16 @@
    منطق مطابق تمامًا للنسخة السابقة — فقط أُعيد تنظيمه في ملف مستقل
    ============================================================================ */
 
+// إحداثيات المدن — المواقيت بقت بتتحسب على الجهاز نفسه (أم القرى) من غير أي إنترنت
 const SAUDI_CITIES = [
-    { ar: 'الرياض', en: 'Riyadh' }, { ar: 'جدة', en: 'Jeddah' },
-    { ar: 'مكة المكرمة', en: 'Makkah' }, { ar: 'المدينة المنورة', en: 'Madinah' },
-    { ar: 'الدمام', en: 'Dammam' }, { ar: 'الخبر', en: 'Khobar' },
-    { ar: 'الطائف', en: 'Taif' }, { ar: 'أبها', en: 'Abha' },
-    { ar: 'تبوك', en: 'Tabuk' }, { ar: 'بريدة', en: 'Buraydah' },
-    { ar: 'حائل', en: 'Hail' }, { ar: 'نجران', en: 'Najran' },
-    { ar: 'الجبيل', en: 'Jubail' }, { ar: 'ينبع', en: 'Yanbu' },
-    { ar: 'خميس مشيط', en: 'Khamis Mushait' }
+    { ar: 'الرياض', en: 'Riyadh', lat: 24.7136, lng: 46.6753 }, { ar: 'جدة', en: 'Jeddah', lat: 21.5433, lng: 39.1728 },
+    { ar: 'مكة المكرمة', en: 'Makkah', lat: 21.4225, lng: 39.8262 }, { ar: 'المدينة المنورة', en: 'Madinah', lat: 24.4672, lng: 39.6111 },
+    { ar: 'الدمام', en: 'Dammam', lat: 26.4207, lng: 50.0888 }, { ar: 'الخبر', en: 'Khobar', lat: 26.2172, lng: 50.1971 },
+    { ar: 'الطائف', en: 'Taif', lat: 21.2703, lng: 40.4158 }, { ar: 'أبها', en: 'Abha', lat: 18.2164, lng: 42.5053 },
+    { ar: 'تبوك', en: 'Tabuk', lat: 28.3835, lng: 36.5662 }, { ar: 'بريدة', en: 'Buraydah', lat: 26.3260, lng: 43.9750 },
+    { ar: 'حائل', en: 'Hail', lat: 27.5114, lng: 41.7208 }, { ar: 'نجران', en: 'Najran', lat: 17.5656, lng: 44.2289 },
+    { ar: 'الجبيل', en: 'Jubail', lat: 27.0046, lng: 49.6460 }, { ar: 'ينبع', en: 'Yanbu', lat: 24.0895, lng: 38.0618 },
+    { ar: 'خميس مشيط', en: 'Khamis Mushait', lat: 18.3000, lng: 42.7333 }
 ];
 const PRAYER_CONFIG = {
     city: "Riyadh",

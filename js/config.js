@@ -18,6 +18,9 @@ const APP_CONFIG = {
     // سيبه فاضي "" وجهاز الإمام هيترجم بالخدمات المجانية (مناسب للتجربة فقط، مش للتشغيل الفعلي).
     translateWorkerUrl: "",
 
+    // توقيت المساجد — كل المواقيت والساعات بتتعرض بيه مهما كانت ساعة الجهاز مظبوطة على إيه
+    timeZone: "Asia/Riyadh",
+
     // المسجد الافتراضي لو الرابط مفيهوش ?m=  — كل مسجد له معرّف قصير ثابت (حروف إنجليزي صغيرة وأرقام و -)
     defaultMosqueId: "main",
 
@@ -54,6 +57,11 @@ const DB_PATHS = {
     session: (mid, sid) => `sessions/${mid}/${sid}`,         // أرشيف الخطبة (للإمام/الإدارة فقط)
     userMosques: (uid) => `userMosques/${uid}`
 };
+
+// "HH:MM" بتوقيت المسجد لأي Date
+function fmtMosqueTime(d) {
+    return new Intl.DateTimeFormat('en-GB', { timeZone: APP_CONFIG.timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(d);
+}
 
 function dbUrl(path, query) {
     const q = query ? ('?' + query) : '';

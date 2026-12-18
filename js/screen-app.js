@@ -15,7 +15,26 @@
     if (!langCfg.rtl) $('scr-tr').classList.add('ltr');
     if (langCfg.rtl) $('scr-quote-tr').classList.add('rtl');
 
-    fetch(dbUrl(DB_PATHS.mosque(mid))).then(r => r.ok ? r.json() : null).then(m => { if (m && m.name) $('scr-mosque').textContent = '🕌 ' + m.name; }).catch(() => {});
+    // إحداثيات المسجد من mosques/{mid} (lat/lng) — وإلا جدة. المواقيت محسوبة محليًا بدون إنترنت.
+    let coords = { lat: 21.5433, lng: 39.1728 };
+    fetch(dbUrl(DB_PATHS.mosque(mid))).then(r => r.ok ? r.json() : null).then(m => {
+        if (m && m.name) $('scr-mosque').textContent = '🕌 ' + m.name;
+        if (m && typeof m.lat === 'number' && typeof m.lng === 'number') coords = { lat: m.lat, lng: m.lng };
+    }).catch(() => {});
+    const NAMES = { fajr: 'الفجر', dhuhr: 'الظهر', asr: 'العصر', maghrib: 'المغرب', isha: 'العشاء' };
+    function nextPrayerLabel() {
+        if (typeof adhan === 'undefined') return '';
+        const p = adhan.CalculationMethod.UmmAlQura(); p.madhab = adhan.Madhab.Shafi;
+        const now = new Date();
+        for (const day of [0, 1]) {
+            const d = new Date(now); d.setDate(d.getDate() + day);
+            const t = new adhan.PrayerTimes(new adhan.Coordinates(coords.lat, coords.lng), d, p);
+            for (const k of ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha']) {
+                if (t[k] > now) return `${NAMES[k]} ${fmtMosqueTime(t[k])}`;
+            }
+        }
+        return '';
+    }
 
     function setText(el, text, seqKey) {
         if (el.dataset.seq === String(seqKey)) return;
@@ -47,7 +66,8 @@
 
     function tick() {
         const d = new Date();
-        $('scr-clock').textContent = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+        $('scr-clock').textContent = fmtMosqueTime(d);
+        $('scr-next').textContent = nextPrayerLabel() ? 'الصلاة القادمة: ' + nextPrayerLabel() : '';
         const h = trCh.health();
         const st = trCh.state.status;
         const [color, text] = !h.connected ? ['danger', 'جارٍ إعادة الاتصال...']

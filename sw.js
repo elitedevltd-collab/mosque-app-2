@@ -5,7 +5,7 @@
    حتى لا يرى المصلي نصًا قديمًا مخزّنًا يظنه بثًا حيًا.
    ============================================================================ */
 
-const CACHE_VERSION = 'mosque-app-v3';
+const CACHE_VERSION = 'mosque-app-v3.1';
 // كاش البيانات الكبيرة منفصل ومش بيتمسح مع تحديث الواجهة — عشان التحديث مايخليش 25 ميجا تتنزل تاني.
 // لو عدّلت quran-data.json أو hadith-data.json فعلًا، غيّر الرقم ده بس.
 const DATA_CACHE = 'mosque-data-v1';
@@ -14,6 +14,7 @@ const APP_SHELL = [
     './screen.html',
     './daily.json',
     './js/config.js',
+    './js/vendor/adhan.umd.min.js',
     './js/detect-engine.js',
     './js/live-client.js',
     './js/screen-app.js',

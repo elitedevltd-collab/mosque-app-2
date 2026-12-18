@@ -16,7 +16,7 @@ def routes(ctx):
     ctx.route('**/securetoken.googleapis.com/**', ident)
     ctx.route('**/fonts.googleapis.com/**', lambda r: r.abort())
     ctx.route('**/fonts.gstatic.com/**', lambda r: r.abort())
-    ctx.route('**/api.aladhan.com/**', lambda r: r.fulfill(json={'data':{}}))
+    ctx.route('**/api.aladhan.com/**', lambda r: (_ for _ in ()).throw(Exception('aladhan must not be called')))
     ctx.route('**/translate.googleapis.com/**', lambda r: (_ for _ in ()).throw(Exception('phone should not translate')))
 with sync_playwright() as p:
     br = p.chromium.launch(args=['--no-sandbox'])
@@ -54,6 +54,12 @@ with sync_playwright() as p:
     musalli.wait_for_function("document.getElementById('quran-search-result').textContent.length>10", timeout=20000)
     print('quran search:', musalli.inner_text('#quran-search-result')[:80].replace('\n',' '))
     print('daily verse:', musalli.inner_text('#quran-text')[:50])
+    musalli.evaluate("document.getElementById('city-select').value='Jeddah'; onCityChange()")
+    print('prayer times:', [x.inner_text() for x in musalli.query_selector_all('.prayer-row .p-time')], '| date:', musalli.inner_text('#mf-date'))
+    musalli.evaluate("computeFastingDays()"); time.sleep(0.3); print('fasting:', musalli.inner_text('#fasting-content').replace('\n',' | ')[:200])
+    musalli.evaluate("loadIslamicEvents()"); time.sleep(0.3); print('events:', musalli.inner_text('#events-content').replace('\n',' ')[:260])
+    print('screen next:', screen.inner_text('#scr-next'))
+    print('aladhan calls:', [u for u in mus_reqs if 'aladhan' in u])
     print('ERRORS:', errors)
     br.close()
 import urllib.request

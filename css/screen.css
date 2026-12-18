@@ -24,3 +24,5 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); f
 /* تحريك بسيط كل دقيقة لتقليل حرق الشاشات OLED لما تفضل شغالة ساعات */
 body.shift-1 .scr-main, body.shift-1 .scr-top { transform: translate(0.4vw, 0.4vh); }
 body.shift-2 .scr-main, body.shift-2 .scr-top { transform: translate(-0.4vw, 0.3vh); }
+.scr-right { display: flex; align-items: center; gap: 2vw; }
+.scr-next { color: var(--accent); font-weight: 700; font-size: 2.6vh; }
