@@ -10,7 +10,7 @@ const APP_CONFIG = {
     // apiKey هنا مش سر: Firebase مصمم إنه يبقى ظاهر في كود المتصفح. الحماية الحقيقية في database.rules.json
     firebase: {
         databaseURL: "https://mosqa-app-default-rtdb.asia-southeast1.firebasedatabase.app",
-        apiKey: "REPLACE_WITH_FIREBASE_WEB_API_KEY",
+        apiKey: "AIzaSyDNqsKPmKY-kgveDNH5q6CxRndWS_QZGMw",
         projectId: "mosqa-app"
     },
 
