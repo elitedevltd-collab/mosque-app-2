@@ -1,7 +1,9 @@
 // خادم تجربة: ملفات المشروع + محاكي Firebase RTDB (REST + SSE) + محاكي Worker
 const http = require('http'), fs = require('fs'), path = require('path');
 const ROOT = process.argv[2];
-let tree = { mosques: { main: { name: 'مسجد التجربة' } }, userMosques: { u1: { main: true } }, admins: { main: { u1: true } } };
+let tree = { mosques: { main: { name: 'مسجد التجربة', lat: 21.5433, lng: 39.1728, radiusM: 500, iqama: { enabled: true, fajr: 25, dhuhr: 20, asr: 20, maghrib: 10, isha: 20 } } },
+  plans: { main: { status: 'trial', tier: 'trial', until: Date.now() + 14 * 86400000 } },
+  userMosques: { u1: { main: true } }, admins: { main: { u1: true } } };
 const listeners = [];
 const log = { reads: 0, writes: 0, sseBytes: 0 };
 const segs = p => p.split('/').filter(Boolean);

@@ -131,7 +131,8 @@ async function publishSegment(rawText) {
         setStatus('✅ البث يصل الآن للمصلين', 'ok');
     } catch (e) {
         sendFailStreak++; LIVE.stats.failures++;
-        setStatus(`🔴 فشل إرسال البث! تحقق من الإنترنت (فشل ${sendFailStreak} مرة متتالية)`, 'danger');
+        if (currentMosque && !planIsValid(currentMosque.plan)) setStatus('⛔ البث متوقف: اشتراك المسجد منتهي أو موقوف — تواصل مع الإدارة', 'danger');
+        else setStatus(`🔴 فشل إرسال البث! تحقق من الإنترنت (فشل ${sendFailStreak} مرة متتالية)`, 'danger');
         renderSessionState();
         return;
     }
@@ -275,6 +276,29 @@ async function hideQuote(qid) {
     } catch (e) { alertStatus('تعذّر الإخفاء: ' + e.message); }
 }
 function alertStatus(msg) { setStatus('🔴 ' + msg, 'danger'); }
+
+// ===== أزرار التحكم في شاشات المسجد (live/{mid}/screen) =====
+async function setScreenMode(mode) {
+    const cfg = (currentMosque && currentMosque.cfg) || {};
+    const prayerMin = cfg.prayerMinutes || SCREEN_DEFAULTS.prayerMinutes;
+    const adhkarMin = typeof cfg.adhkarMinutes === 'number' ? cfg.adhkarMinutes : SCREEN_DEFAULTS.adhkarMinutes;
+    const body = { mode, ts: SERVER_TS };
+    if (mode === 'prayer') body.until = Date.now() + prayerMin * 60000;
+    if (mode === 'adhkar') body.until = Date.now() + adhkarMin * 60000;
+    try {
+        await patchLive({ screen: body });
+        const msg = { prayer: `🕌 الشاشات الآن: الصلاة قائمة (${prayerMin} د) ثم الأذكار`, adhkar: '📿 الشاشات الآن: أذكار ما بعد الصلاة', auto: '↩️ الشاشات رجعت للوضع التلقائي' }[mode];
+        setStatus(msg, 'ok');
+    } catch (e) {
+        setStatus('🔴 تعذّر تحديث الشاشات: ' + (String(e.message).includes('401') || String(e.message).includes('403') ? 'الاشتراك منتهي أو لا تملك صلاحية' : e.message), 'danger');
+    }
+}
+
+// الجمعة: زرار واحد ينهي الخطبة ويحوّل الشاشات لـ "الصلاة قائمة" على طول
+async function endKhutbahAndPray() {
+    await endSession();
+    await setScreenMode('prayer');
+}
 
 // بيتنادي من imam-auth.js بعد ما المسجد يتحدد
 function onImamReady() {

@@ -24,6 +24,7 @@ const JWK_URL = 'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@
 // ذاكرة مؤقتة داخل نسخة الـ Worker (بتتمسح لما Cloudflare يعيد تشغيلها — ده مقبول)
 let jwkCache = { keys: null, exp: 0 };
 const adminCache = new Map();   // "mid|uid" -> expiry ms
+const planCache = new Map();    // mid -> { ok, exp }
 const usage = new Map();        // "yyyy-mm-dd|mid" -> chars (تقريبي لكل نسخة — الحماية الأساسية في Cloudflare Rate Limiting)
 
 function corsHeaders(request, env) {
@@ -97,6 +98,17 @@ async function isMosqueAdmin(env, mid, uid, token) {
     return ok;
 }
 
+// اشتراك المسجد ساري؟ (تجريبي/مفعّل قبل تاريخ الانتهاء، أو مجاني) — من غيره مفيش ترجمة = مفيش تكلفة
+async function isPlanValid(env, mid, token) {
+    const c = planCache.get(mid);
+    if (c && c.exp > Date.now()) return c.ok;
+    const res = await fetch(`${env.FIREBASE_DB_URL}/plans/${mid}.json?auth=${encodeURIComponent(token)}`);
+    const p = res.ok ? await res.json() : null;
+    const ok = !!p && (p.status === 'free' || ((p.status === 'active' || p.status === 'trial') && typeof p.until === 'number' && p.until > Date.now()));
+    planCache.set(mid, { ok, exp: Date.now() + 5 * 60 * 1000 });
+    return ok;
+}
+
 export default {
     async fetch(request, env) {
         const cors = corsHeaders(request, env);
@@ -116,6 +128,7 @@ export default {
         try { uid = await verifyFirebaseToken(token, env.FIREBASE_PROJECT_ID); }
         catch (e) { return json({ error: 'unauthorized', detail: String(e.message || e) }, 401, cors); }
         if (!(await isMosqueAdmin(env, mid, uid, token))) return json({ error: 'not an admin of this mosque' }, 403, cors);
+        if (!(await isPlanValid(env, mid, token))) return json({ error: 'mosque subscription expired or suspended' }, 402, cors);
 
         // 2) الطلب
         let body;

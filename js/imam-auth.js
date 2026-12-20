@@ -132,13 +132,18 @@ async function enterApp() {
         }
         const wanted = getMosqueId();
         const mid = ids.includes(wanted) ? wanted : ids[0];
-        let name = mid;
+        let name = mid, cfg = {}, plan = null;
         try {
-            const mr = await fetch(dbUrl(DB_PATHS.mosque(mid)));
+            const mr = await fetch(dbUrl(DB_PATHS.mosque(mid), authQuery()));
             const m = mr.ok ? await mr.json() : null;
-            if (m && m.name) name = m.name;
+            if (m) { cfg = m; if (m.name) name = m.name; }
         } catch (e) {}
-        currentMosque = { id: mid, name, all: ids };
+        try {
+            const pr = await fetch(dbUrl(`plans/${mid}`, authQuery()));
+            plan = pr.ok ? await pr.json() : null;
+        } catch (e) {}
+        currentMosque = { id: mid, name, all: ids, cfg, plan };
+        renderPlanBanner();
         document.getElementById('mosque-name').textContent = '🕌 ' + name + (ids.length > 1 ? ` (${ids.length} مساجد على حسابك)` : '');
         showAppControls();
         scheduleTokenRefresh();
@@ -147,6 +152,27 @@ async function enterApp() {
     } catch (e) {
         showLoginGate('تعذّر تحميل بيانات المسجد: ' + e.message);
     }
+}
+
+// ===== حالة اشتراك المسجد (للعرض — المنع الحقيقي في قواعد الأمان وفي الـ Worker) =====
+function planIsValid(plan) {
+    if (!plan) return false;
+    if (plan.status === 'free') return true;
+    return (plan.status === 'active' || plan.status === 'trial') && typeof plan.until === 'number' && plan.until > Date.now();
+}
+function renderPlanBanner() {
+    const el = document.getElementById('plan-banner');
+    if (!el || !currentMosque) return;
+    const p = currentMosque.plan;
+    const TIERS = { trial: 'فترة تجريبية', quarterly: 'اشتراك ربع سنوي', semiannual: 'اشتراك نصف سنوي', annual: 'اشتراك سنوي', free: 'مجاني' };
+    if (!p) { el.className = 'plan-banner bad'; el.textContent = '⚠️ لا يوجد اشتراك مفعّل لهذا المسجد — البث والترجمة متوقفان. تواصل مع الإدارة.'; return; }
+    if (p.status === 'free') { el.className = 'plan-banner ok'; el.textContent = '✅ ' + TIERS.free; return; }
+    const until = p.until ? new Date(p.until) : null;
+    const days = until ? Math.ceil((until - Date.now()) / 86400000) : 0;
+    const label = (TIERS[p.tier] || p.tier) + (until ? ` — حتى ${until.toLocaleDateString('ar-SA-u-ca-gregory-nu-latn')}` : '');
+    if (!planIsValid(p)) { el.className = 'plan-banner bad'; el.textContent = `⛔ ${label} — الاشتراك منتهي أو موقوف: البث والترجمة متوقفان. تواصل مع الإدارة للتجديد.`; }
+    else if (days <= 7) { el.className = 'plan-banner warn'; el.textContent = `⏳ ${label} — باقي ${days} يوم. جدّد قبل الانتهاء عشان البث ما يقفش.`; }
+    else { el.className = 'plan-banner ok'; el.textContent = '✅ ' + label; }
 }
 
 // ===== بدء التشغيل: نحاول استعادة جلسة دخول سابقة (من نفس التبويب) قبل عرض شاشة الدخول =====

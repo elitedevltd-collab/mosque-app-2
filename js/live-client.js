@@ -13,8 +13,9 @@ class LiveChannel {
      * @param {string} lang  ar | en | ur ...
      * @param {(state:object, info:object)=>void} onChange
      */
-    constructor(mid, lang, onChange) {
-        this.mid = mid; this.lang = lang; this.onChange = onChange;
+    /** @param {string} [pathOverride] مسار مختلف عن قناة اللغة (مثلاً live/{mid}/screen) */
+    constructor(mid, lang, onChange, pathOverride) {
+        this.mid = mid; this.lang = lang; this.onChange = onChange; this.pathOverride = pathOverride || null;
         this.state = {};
         this.es = null;
         this.lastEventAt = 0;      // آخر أي حاجة من السيرفر (بيانات أو keep-alive)
@@ -25,16 +26,20 @@ class LiveChannel {
         document.addEventListener('visibilitychange', this._onVis);
     }
 
-    open() {
+    async open(forceRefresh) {
         this.close(true);
-        const url = dbUrl(DB_PATHS.channel(this.mid, this.lang));
+        // القراءة محتاجة هوية (ضيف أو مستخدم) — التوكن بيتبعت في الرابط زي ما Firebase REST بيطلب
+        let token;
+        try { token = await getReaderToken(forceRefresh); } catch (e) { this._retry(10000); return; }
+        const path = this.pathOverride || DB_PATHS.channel(this.mid, this.lang);
+        const url = dbUrl(path, 'auth=' + encodeURIComponent(token));
         const es = new EventSource(url);
         this.es = es;
         es.addEventListener('put', (e) => this._apply(e, false));
         es.addEventListener('patch', (e) => this._apply(e, true));
         es.addEventListener('keep-alive', () => { this.lastEventAt = Date.now(); });
-        es.addEventListener('cancel', () => this._retry(10000));        // القواعد رفضت القراءة
-        es.addEventListener('auth_revoked', () => this._retry(5000));
+        es.addEventListener('cancel', () => this._retry(10000, true));  // القواعد رفضت القراءة (غالبًا توكن قديم)
+        es.addEventListener('auth_revoked', () => this._retry(500, true)); // التوكن خلص (كل ساعة) → نجدده ونرجع فورًا
         es.onopen = () => { this.lastEventAt = Date.now(); };
         es.onerror = () => {
             // EventSource بيعيد الاتصال لوحده؛ لو اتقفل نهائيًا نعيد إحنا بعد مهلة
@@ -67,10 +72,10 @@ class LiveChannel {
         };
     }
 
-    _retry(ms) {
+    _retry(ms, refreshToken) {
         if (this.es) { try { this.es.close(); } catch (e) {} this.es = null; }
         clearTimeout(this.retryTimer);
-        this.retryTimer = setTimeout(() => this.open(), ms);
+        this.retryTimer = setTimeout(() => this.open(!!refreshToken), ms);
     }
 
     // توفير: لو الصفحة في الخلفية أكتر من 3 دقايق نقفل الاتصال (بطارية + عدد اتصالات Firebase)،
@@ -122,6 +127,11 @@ class LiveChannel {
         }
         this.lastDataAt = Date.now();
         this.onChange(this.state, { reset: false });
+    }
+
+    // قناة عامة على أي مسار (مش قناة لغة) — بنستخدمها لـ live/{mid}/screen
+    static forPath(path, onChange) {
+        return new LiveChannel(null, null, onChange, path);
     }
 }
 

@@ -7,7 +7,9 @@ SPEECH2 = 'فرأيت الذي تولى وأعطى قليلا وأبدي أعي�
 def routes(ctx):
     def ident(route):
         url = route.request.url
-        if 'signInWithPassword' in url:
+        if 'accounts:signUp' in url:
+            route.fulfill(json={'idToken':'guest1','refreshToken':'g1','localId':'guestuid123','expiresIn':'3600'})
+        elif 'signInWithPassword' in url:
             route.fulfill(json={'idToken':'tok1','refreshToken':'r1','localId':'u1'})
         elif 'securetoken' in url:
             route.fulfill(json={'id_token':'tok2','refresh_token':'r2','user_id':'u1'})
@@ -41,13 +43,21 @@ with sync_playwright() as p:
     print('musalli quotes:', [x.inner_text()[:70] for x in musalli.query_selector_all('.qh-badge')])
     print('musalli quote notes:', [x.inner_text() for x in musalli.query_selector_all('.qh-note')])
     print('musalli live label:', musalli.inner_text('#live-status-text'))
-    print('screen ar:', screen.inner_text('#scr-ar')[:60]); print('screen tr:', screen.inner_text('#scr-tr')[:60]); print('screen quote:', screen.inner_text('#scr-quote-src'))
+    print('screen ar:', screen.inner_text('#kh-ar')[:60]); print('screen tr:', screen.inner_text('#kh-tr')[:60]); print('screen quote:', screen.inner_text('#kh-quote-src'))
     musalli.select_option('#lang-select','ur'); time.sleep(1)
     print('musalli after ur:', musalli.inner_text('#translation-output')[:50], '| quotes', len(musalli.query_selector_all('.qh-item')))
     imam.click('.det-row button'); time.sleep(1)
     print('after hide quotes:', len(musalli.query_selector_all('.qh-item')))
-    imam.click('#end-session-btn'); time.sleep(6); musalli.evaluate('updateLiveHealthIndicator()')
-    print('musalli after end:', musalli.inner_text('#live-status-text'), '| screen:', screen.inner_text('#scr-status-text'))
+    print('screen mode during khutbah:', screen.evaluate('document.body.className'))
+    imam.click('#end-session-btn'); time.sleep(6)
+    print('screen mode after end khutbah:', screen.evaluate('document.body.className'))
+    imam.click("text=أذكار ما بعد الصلاة"); time.sleep(2)
+    print('screen mode adhkar:', screen.evaluate('document.body.className'), '|', screen.inner_text('#ad-text')[:40])
+    imam.click("text=الوضع التلقائي"); time.sleep(2)
+    print('screen mode auto:', screen.evaluate('document.body.className'))
+    print('plan banner:', imam.inner_text('#plan-banner'))
+    print('guest code:', musalli.evaluate('guestCode()')); musalli.evaluate('updateLiveHealthIndicator()')
+    print('musalli after end:', musalli.inner_text('#live-status-text'), '| screen:', screen.inner_text('#status-text'))
     big=[u for u in mus_reqs if 'hadith-data' in u or 'quran-data' in u]
     print('musalli big data requests:', big, '| total requests', len(mus_reqs))
     musalli.evaluate("navigateTo('knowledge')"); musalli.fill('#quran-search-input','العسر'); musalli.evaluate('searchQuranLibrary()')
@@ -58,7 +68,7 @@ with sync_playwright() as p:
     print('prayer times:', [x.inner_text() for x in musalli.query_selector_all('.prayer-row .p-time')], '| date:', musalli.inner_text('#mf-date'))
     musalli.evaluate("computeFastingDays()"); time.sleep(0.3); print('fasting:', musalli.inner_text('#fasting-content').replace('\n',' | ')[:200])
     musalli.evaluate("loadIslamicEvents()"); time.sleep(0.3); print('events:', musalli.inner_text('#events-content').replace('\n',' ')[:260])
-    print('screen next:', screen.inner_text('#scr-next'))
+    print('screen normal next:', screen.evaluate("document.getElementById('next-name').textContent + ' ' + document.getElementById('next-count').textContent"), '| prayers:', screen.evaluate("[...document.querySelectorAll('.p .t')].map(e=>e.textContent).join(' ')"))
     print('aladhan calls:', [u for u in mus_reqs if 'aladhan' in u])
     print('ERRORS:', errors)
     br.close()

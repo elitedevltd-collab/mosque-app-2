@@ -41,9 +41,10 @@
         <section class="card card-pad" id="app-controls" style="display:none;">
             <div class="session-bar">
                 <div id="mosque-name" class="mosque-name"></div>
+                <div id="plan-banner" class="plan-banner"></div>
                 <div id="session-state" class="session-state">⚪ لا توجد خطبة جارية</div>
                 <button id="start-session-btn" class="btn btn-primary btn-block" onclick="startSession()">▶️ بدء الخطبة (يمسح شاشات المصلين ويبدأ جلسة جديدة)</button>
-                <button id="end-session-btn" class="btn btn-secondary btn-block" style="display:none;" onclick="endSession()">⏹️ إنهاء الخطبة</button>
+                <button id="end-session-btn" class="btn btn-primary btn-block" style="display:none;" onclick="endKhutbahAndPray()">🕌 انتهاء الخطبة وإقامة الصلاة</button>
                 <div id="usage-stats" class="usage-stats"></div>
             </div>
             <hr class="imam-divider">
@@ -59,6 +60,14 @@
             <div id="live-arabic" class="live-box">الميكروفون مغلق حالياً...</div>
 
             <hr class="imam-divider">
+            <p class="publish-hint">📺 شاشات المسجد</p>
+            <div class="screen-controls">
+                <button class="btn btn-primary" onclick="setScreenMode('prayer')">🕌 إقامة الصلاة</button>
+                <button class="btn btn-secondary" onclick="setScreenMode('adhkar')">📿 أذكار ما بعد الصلاة</button>
+                <button class="btn btn-secondary" onclick="setScreenMode('auto')">↩️ الوضع التلقائي</button>
+            </div>
+
+            <hr class="imam-divider">
             <p class="publish-hint">📖 الآيات والأحاديث المكتشفة (تظهر للمصلين تلقائيًا — اضغط إخفاء لو الكشف غلط)</p>
             <div id="detect-status" class="detect-status"></div>
             <div id="detections-list" class="detections-list"><div class="det-empty">لم يُكتشف شيء بعد</div></div>
@@ -69,6 +78,7 @@
 
     <script src="./js/config.js"></script>
     <script src="./js/detect-engine.js"></script>
+    <script src="./js/screen-schedule.js"></script>
     <script src="./js/imam-auth.js"></script>
     <script src="./js/imam-live.js"></script>
     <script src="./js/imam-app.js"></script>
