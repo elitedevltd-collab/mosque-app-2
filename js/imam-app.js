@@ -14,7 +14,7 @@ async function checkFirebaseConnection() {
     if (!currentMosque) { statusEl.textContent = 'سجّل الدخول للبدء'; statusEl.style.color = 'var(--color-text-faint)'; return; }
     if (isRecording && sendFailStreak > 0) return;
     try {
-        const res = await fetch(dbUrl(DB_PATHS.channel(currentMosque.id, 'ar') + '/status'));
+        const res = await fetch(dbUrl(DB_PATHS.channel(currentMosque.id, 'ar') + '/status', authQuery()));
         statusEl.textContent = res.ok ? '✅ متصل بقاعدة البيانات' : '⚠️ تعذّر الاتصال — تحقق من قواعد الأمان (database.rules.json)';
         statusEl.style.color = res.ok ? 'var(--color-success)' : 'var(--color-danger)';
     } catch (e) {
