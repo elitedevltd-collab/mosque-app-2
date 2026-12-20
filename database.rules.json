@@ -1,0 +1,202 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "superAdmins": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": false
+      }
+    },
+    "mosques": {
+      ".read": "auth != null && root.child('superAdmins').child(auth.uid).val() === true",
+      "$mid": {
+        ".read": "auth != null",
+        ".write": "auth != null && root.child('superAdmins').child(auth.uid).val() === true",
+        ".validate": "$mid.matches(/^[a-z0-9-]{2,40}$/) && newData.hasChildren(['name', 'lat', 'lng'])",
+        "name": {
+          ".validate": "newData.isString() && newData.val().length <= 120"
+        },
+        "nameEn": {
+          ".validate": "newData.isString() && newData.val().length <= 120"
+        },
+        "city": {
+          ".validate": "newData.isString() && newData.val().length <= 60"
+        },
+        "lat": {
+          ".validate": "newData.isNumber() && newData.val() >= -90 && newData.val() <= 90"
+        },
+        "lng": {
+          ".validate": "newData.isNumber() && newData.val() >= -180 && newData.val() <= 180"
+        },
+        "radiusM": {
+          ".validate": "newData.isNumber() && newData.val() >= 50 && newData.val() <= 5000"
+        },
+        "langs": {
+          "$l": {
+            ".validate": "newData.isBoolean()"
+          }
+        },
+        "iqama": {
+          "enabled": {
+            ".validate": "newData.isBoolean()"
+          },
+          "$p": {
+            ".validate": "$p.matches(/^(fajr|dhuhr|asr|maghrib|isha|enabled)$/) && (newData.isBoolean() || (newData.isNumber() && newData.val() >= 0 && newData.val() <= 60))"
+          }
+        },
+        "prayerMinutes": {
+          ".validate": "newData.isNumber() && newData.val() >= 5 && newData.val() <= 30"
+        },
+        "adhkarMinutes": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 30"
+        },
+        "geofence": {
+          ".validate": "newData.isBoolean()"
+        },
+        "tz": {
+          ".validate": "newData.isString() && newData.val().matches(/^(Asia\\/Riyadh|Africa\\/Cairo|Asia\\/Dubai|Asia\\/Kuwait|Asia\\/Qatar|Asia\\/Bahrain|Asia\\/Muscat|Asia\\/Amman)$/)"
+        },
+        "method": {
+          ".validate": "newData.isString() && newData.val().matches(/^(ummalqura|egyptian|mwl|kuwait|qatar|dubai)$/)"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "mosquesIndex": {
+      ".read": "auth != null",
+      "$mid": {
+        ".write": "auth != null && root.child('superAdmins').child(auth.uid).val() === true",
+        ".validate": "newData.hasChildren(['name', 'lat', 'lng'])"
+      }
+    },
+    "plans": {
+      ".read": "auth != null && root.child('superAdmins').child(auth.uid).val() === true",
+      "$mid": {
+        ".read": "auth != null && (root.child('superAdmins').child(auth.uid).val() === true || root.child('admins').child($mid).child(auth.uid).val() === true)",
+        ".write": "auth != null && root.child('superAdmins').child(auth.uid).val() === true",
+        ".validate": "newData.hasChildren(['status', 'tier'])",
+        "status": {
+          ".validate": "newData.isString() && newData.val().matches(/^(trial|active|free|suspended)$/)"
+        },
+        "tier": {
+          ".validate": "newData.isString() && newData.val().matches(/^(trial|quarterly|semiannual|annual|free)$/)"
+        },
+        "until": {
+          ".validate": "newData.isNumber()"
+        },
+        "note": {
+          ".validate": "newData.isString() && newData.val().length <= 300"
+        },
+        "updatedAt": {
+          ".validate": "newData.isNumber()"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "admins": {
+      "$mid": {
+        ".write": "auth != null && root.child('superAdmins').child(auth.uid).val() === true",
+        "$uid": {
+          ".read": "auth != null && (auth.uid === $uid || root.child('superAdmins').child(auth.uid).val() === true)"
+        },
+        ".read": "auth != null && root.child('superAdmins').child(auth.uid).val() === true"
+      }
+    },
+    "userMosques": {
+      "$uid": {
+        ".read": "auth != null && (auth.uid === $uid || root.child('superAdmins').child(auth.uid).val() === true)",
+        ".write": "auth != null && root.child('superAdmins').child(auth.uid).val() === true"
+      }
+    },
+    "live": {
+      "$mid": {
+        ".write": "auth != null && root.child('admins').child($mid).child(auth.uid).val() === true && (root.child('plans').child($mid).child('status').val() === 'free' || ((root.child('plans').child($mid).child('status').val() === 'active' || root.child('plans').child($mid).child('status').val() === 'trial') && root.child('plans').child($mid).child('until').val() > now))",
+        "ch": {
+          "$lang": {
+            ".read": "auth != null",
+            ".validate": "$lang.matches(/^(ar|en|ur|bn|id|tr|fr|fa|ha|so)$/)",
+            "status": {
+              ".validate": "newData.isString() && newData.val().matches(/^(live|idle|ended)$/)"
+            },
+            "sid": {
+              ".validate": "newData.isString() && newData.val().length <= 40"
+            },
+            "seq": {
+              ".validate": "newData.isNumber() && newData.val() >= 0"
+            },
+            "text": {
+              ".validate": "newData.isString() && newData.val().length <= 3000"
+            },
+            "ts": {
+              ".validate": "newData.isNumber() && newData.val() <= now + 60000"
+            },
+            "q": {
+              "$qid": {
+                ".validate": "newData.hasChildren(['type', 'ar', 'src', 'o'])",
+                "type": {
+                  ".validate": "newData.isString() && newData.val().matches(/^(quran|hadith)$/)"
+                },
+                "ar": {
+                  ".validate": "newData.isString() && newData.val().length <= 6000"
+                },
+                "src": {
+                  ".validate": "newData.isString() && newData.val().length <= 200"
+                },
+                "tr": {
+                  ".validate": "newData.isString() && newData.val().length <= 8000"
+                },
+                "v": {
+                  ".validate": "newData.isBoolean()"
+                },
+                "o": {
+                  ".validate": "newData.isNumber()"
+                },
+                "$other": {
+                  ".validate": false
+                }
+              }
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+        "screen": {
+          ".read": "auth != null",
+          ".validate": "newData.hasChildren(['mode', 'ts'])",
+          "mode": {
+            ".validate": "newData.isString() && newData.val().matches(/^(auto|prayer|adhkar)$/)"
+          },
+          "ts": {
+            ".validate": "newData.isNumber() && newData.val() <= now + 60000"
+          },
+          "until": {
+            ".validate": "newData.isNumber()"
+          },
+          "$other": {
+            ".validate": false
+          }
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "sessions": {
+      "$mid": {
+        ".read": "auth != null && root.child('admins').child($mid).child(auth.uid).val() === true",
+        ".write": "auth != null && root.child('admins').child($mid).child(auth.uid).val() === true",
+        "$sid": {
+          "$seq": {
+            ".validate": "newData.hasChildren(['ar', 'ts']) && newData.child('ar').isString() && newData.child('ar').val().length <= 3000"
+          }
+        }
+      }
+    }
+  }
+}

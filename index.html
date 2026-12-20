@@ -63,12 +63,23 @@ transition: background 0.2s ease;
   <span class="desc">ترجمة الخطبة، مواقيت الصلاة، القبلة والأذكار</span>
   </a>
 
+  <a class="card" href="./screen.html">
+  <span class="icon">📺</span>
+  <span class="title">شاشة المسجد</span>
+  <span class="desc">عرض الخطبة والترجمة على التليفزيون</span>
+  </a>
+
   <a class="card" href="./imam.html">
   <span class="icon">🎙️</span>
   <span class="title">لوحة تحكم الإمام</span>
   <span class="desc">بث نص الخطبة مباشرة للمصلّين</span>
   </a>
   </div>
+  <script>
+  // تمرير معرّف المسجد (?m=) لكل الروابط
+  (function(){ var m = new URLSearchParams(location.search).get('m'); if (!m) return;
+    document.querySelectorAll('a.card').forEach(function(a){ a.href += (a.href.indexOf('?')<0?'?':'&') + 'm=' + encodeURIComponent(m); }); })();
+  </script>
   </body>
   </html>
   

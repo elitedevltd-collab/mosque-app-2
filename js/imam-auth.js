@@ -3,17 +3,13 @@
    منطق مطابق تمامًا للنسخة السابقة — فقط أُعيد تنظيمه في ملف مستقل
    ============================================================================ */
 
-/* ⚙️ إعدادات Firebase — راجع PHASE0_SETUP.md لخطوات الحصول على apiKey وإنشاء حساب الإمام.
-   يجب أن تطابق databaseURL و sermonPath القيم الموجودة في musalli.html بالضبط. */
-const FIREBASE_CONFIG = {
-    databaseURL: "https://mosqa-app-default-rtdb.asia-southeast1.firebasedatabase.app",
-    sermonPath: "sermon",
-    apiKey: "REPLACE_WITH_FIREBASE_WEB_API_KEY"
-};
+/* الإعدادات كلها بقت في js/config.js (APP_CONFIG) — ملف واحد لكل الصفحات */
+const FIREBASE_CONFIG = APP_CONFIG.firebase;
 
 // نخزّن حالة الدخول في sessionStorage (وليس localStorage) — تُفقد تلقائيًا عند إغلاق التبويب،
 // وهذا مقصود لجهاز منبر يُستخدم من عدة أئمة أو يُترك بلا رقابة أحيانًا.
-let authState = { idToken: null, refreshToken: null };
+let authState = { idToken: null, refreshToken: null, uid: null };
+let currentMosque = null; // { id, name }
 
 function saveAuthState() {
     try { sessionStorage.setItem('mosque-imam-auth', JSON.stringify(authState)); } catch (e) {}
@@ -25,7 +21,8 @@ function loadAuthState() {
     } catch (e) {}
 }
 function clearAuthState() {
-    authState = { idToken: null, refreshToken: null };
+    authState = { idToken: null, refreshToken: null, uid: null };
+    currentMosque = null;
     try { sessionStorage.removeItem('mosque-imam-auth'); } catch (e) {}
 }
 
@@ -52,7 +49,7 @@ async function signIn() {
     const statusEl = document.getElementById('login-status');
     if (!email || !password) { statusEl.textContent = 'الرجاء إدخال البريد وكلمة المرور.'; statusEl.style.color = 'var(--color-danger)'; return; }
     if (FIREBASE_CONFIG.apiKey.includes('REPLACE_WITH')) {
-        statusEl.textContent = '⚠️ لم يتم ضبط apiKey في الكود بعد — راجع PHASE0_SETUP.md';
+        statusEl.textContent = '⚠️ لم يتم ضبط apiKey في الكود بعد — راجع docs/SETUP.md';
         statusEl.style.color = 'var(--color-danger)';
         return;
     }
@@ -66,12 +63,10 @@ async function signIn() {
         });
         const data = await res.json();
         if (!res.ok) throw new Error((data.error && data.error.message) || ('HTTP ' + res.status));
-        authState = { idToken: data.idToken, refreshToken: data.refreshToken };
+        authState = { idToken: data.idToken, refreshToken: data.refreshToken, uid: data.localId };
         saveAuthState();
         document.getElementById('login-password').value = '';
-        showAppControls();
-        scheduleTokenRefresh();
-        checkFirebaseConnection();
+        await enterApp();
     } catch (e) {
         console.error('signIn failed', e);
         const friendly = /INVALID_LOGIN_CREDENTIALS|INVALID_PASSWORD|EMAIL_NOT_FOUND/.test(e.message)
@@ -103,7 +98,7 @@ async function refreshIdToken() {
         });
         const data = await res.json();
         if (!res.ok) throw new Error((data.error && data.error.message) || ('HTTP ' + res.status));
-        authState = { idToken: data.id_token, refreshToken: data.refresh_token };
+        authState = { idToken: data.id_token, refreshToken: data.refresh_token, uid: data.user_id };
         saveAuthState();
         document.getElementById('session-banner').style.display = 'none';
         return true;
@@ -121,9 +116,63 @@ function scheduleTokenRefresh() {
     tokenRefreshTimer = setInterval(refreshIdToken, 45 * 60 * 1000);
 }
 
-function sermonUrl() {
-    const auth = authState.idToken ? `?auth=${authState.idToken}` : '';
-    return `${FIREBASE_CONFIG.databaseURL}/${FIREBASE_CONFIG.sermonPath}.json${auth}`;
+function authQuery() { return 'auth=' + encodeURIComponent(authState.idToken || ''); }
+
+// ===== اختيار المسجد: الحساب لازم يكون مربوط بمسجد في userMosques/{uid} و admins/{mid}/{uid} =====
+async function enterApp() {
+    const statusEl = document.getElementById('login-status');
+    try {
+        const res = await fetch(dbUrl(DB_PATHS.userMosques(authState.uid), authQuery()));
+        const list = res.ok ? (await res.json()) : null;
+        const ids = list ? Object.keys(list).filter(k => list[k]) : [];
+        if (!ids.length) {
+            clearAuthState();
+            showLoginGate('حسابك مسجّل لكن مش مربوط بأي مسجد. اطلب من مدير النظام ربطه (docs/SETUP.md).');
+            return;
+        }
+        const wanted = getMosqueId();
+        const mid = ids.includes(wanted) ? wanted : ids[0];
+        let name = mid, cfg = {}, plan = null;
+        try {
+            const mr = await fetch(dbUrl(DB_PATHS.mosque(mid), authQuery()));
+            const m = mr.ok ? await mr.json() : null;
+            if (m) { cfg = m; if (m.name) name = m.name; }
+        } catch (e) {}
+        try {
+            const pr = await fetch(dbUrl(`plans/${mid}`, authQuery()));
+            plan = pr.ok ? await pr.json() : null;
+        } catch (e) {}
+        currentMosque = { id: mid, name, all: ids, cfg, plan };
+        renderPlanBanner();
+        document.getElementById('mosque-name').textContent = '🕌 ' + name + (ids.length > 1 ? ` (${ids.length} مساجد على حسابك)` : '');
+        showAppControls();
+        scheduleTokenRefresh();
+        checkFirebaseConnection();
+        if (typeof onImamReady === 'function') onImamReady();
+    } catch (e) {
+        showLoginGate('تعذّر تحميل بيانات المسجد: ' + e.message);
+    }
+}
+
+// ===== حالة اشتراك المسجد (للعرض — المنع الحقيقي في قواعد الأمان وفي الـ Worker) =====
+function planIsValid(plan) {
+    if (!plan) return false;
+    if (plan.status === 'free') return true;
+    return (plan.status === 'active' || plan.status === 'trial') && typeof plan.until === 'number' && plan.until > Date.now();
+}
+function renderPlanBanner() {
+    const el = document.getElementById('plan-banner');
+    if (!el || !currentMosque) return;
+    const p = currentMosque.plan;
+    const TIERS = { trial: 'فترة تجريبية', quarterly: 'اشتراك ربع سنوي', semiannual: 'اشتراك نصف سنوي', annual: 'اشتراك سنوي', free: 'مجاني' };
+    if (!p) { el.className = 'plan-banner bad'; el.textContent = '⚠️ لا يوجد اشتراك مفعّل لهذا المسجد — البث والترجمة متوقفان. تواصل مع الإدارة.'; return; }
+    if (p.status === 'free') { el.className = 'plan-banner ok'; el.textContent = '✅ ' + TIERS.free; return; }
+    const until = p.until ? new Date(p.until) : null;
+    const days = until ? Math.ceil((until - Date.now()) / 86400000) : 0;
+    const label = (TIERS[p.tier] || p.tier) + (until ? ` — حتى ${until.toLocaleDateString('ar-SA-u-ca-gregory-nu-latn')}` : '');
+    if (!planIsValid(p)) { el.className = 'plan-banner bad'; el.textContent = `⛔ ${label} — الاشتراك منتهي أو موقوف: البث والترجمة متوقفان. تواصل مع الإدارة للتجديد.`; }
+    else if (days <= 7) { el.className = 'plan-banner warn'; el.textContent = `⏳ ${label} — باقي ${days} يوم. جدّد قبل الانتهاء عشان البث ما يقفش.`; }
+    else { el.className = 'plan-banner ok'; el.textContent = '✅ ' + label; }
 }
 
 // ===== بدء التشغيل: نحاول استعادة جلسة دخول سابقة (من نفس التبويب) قبل عرض شاشة الدخول =====
@@ -131,10 +180,9 @@ async function initAuth() {
     loadAuthState();
     if (authState.refreshToken) {
         const ok = await refreshIdToken();
-        if (ok) { showAppControls(); scheduleTokenRefresh(); }
+        if (ok) await enterApp();
         else { clearAuthState(); showLoginGate(); }
     } else {
         showLoginGate();
     }
-    checkFirebaseConnection();
 }

@@ -1,70 +1,104 @@
 /* ============================================================================
-   بوابة المصلّي — مواقيت الصلاة (Aladhan API) + الساعة + التقويم الهجري + الصيام
-   منطق مطابق تمامًا للنسخة السابقة — فقط أُعيد تنظيمه في ملف مستقل
+   بوابة المصلّي — مواقيت الصلاة + الساعة + التقويم الهجري + الصيام (v3: بدون إنترنت)
+   ----------------------------------------------------------------------------
+   قبل: كل حاجة هنا كانت بتطلب api.aladhan.com — لو الخدمة وقعت أو النت ضعيف في المسجد
+   المواقيت والتقويم بيختفوا (وده أخطر على شاشة المسجد).
+   دلوقتي:
+     • المواقيت: مكتبة adhan (MIT، 15 كيلو، js/vendor) بطريقة أم القرى + مذهب الجمهور في العصر.
+       في رمضان العشاء = المغرب + 120 دقيقة (قاعدة أم القرى).
+     • الهجري: تقويم أم القرى المدمج في المتصفح (Intl islamic-umalqura).
    ============================================================================ */
 
 const PRAYER_ORDER = ['Fajr', 'Sunrise', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'];
 const PRAYER_LABELS_AR = { Fajr: 'الفجر', Sunrise: 'الشروق', Dhuhr: 'الظهر', Asr: 'العصر', Maghrib: 'المغرب', Isha: 'العشاء' };
-let todaysTimings = null;
+let todaysTimings = null;   // نصوص "HH:MM" للعرض
+let todaysKey = '';
+let todaysDates = null;     // نفس المواقيت كـ Date حقيقية — للعد التنازلي (مستقل عن منطقة الجهاز)
 
-function parseTimeToday(hhmm) {
-    const [h, m] = hhmm.split(':').map(Number);
-    const d = new Date();
-    d.setHours(h, m, 0, 0);
-    return d;
+// ===== التقويم الهجري (أم القرى) — بدون إنترنت =====
+const HIJRI_MONTHS_AR = ['محرم', 'صفر', 'ربيع الأول', 'ربيع الآخر', 'جمادى الأولى', 'جمادى الآخرة', 'رجب', 'شعبان', 'رمضان', 'شوال', 'ذو القعدة', 'ذو الحجة'];
+const _hijriFmt = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura-nu-latn', { day: 'numeric', month: 'numeric', year: 'numeric' });
+function toHijri(date) {
+    const parts = _hijriFmt.formatToParts(date);
+    const get = t => parseInt((parts.find(p => p.type === t) || {}).value, 10);
+    return { day: get('day'), month: get('month'), year: get('year') };
+}
+// أول تاريخ ميلادي (من النهارده لقدّام) يوافق يوم/شهر هجري معيّن — بحث يومي محدود بسنتين
+function hijriToGregorianFrom(hDay, hMonth, fromDate, maxDays = 760) {
+    const d = new Date(fromDate); d.setHours(12, 0, 0, 0);
+    for (let i = 0; i < maxDays; i++) {
+        const h = toHijri(d);
+        if (h.day === hDay && h.month === hMonth) return { date: new Date(d), hYear: h.year };
+        d.setDate(d.getDate() + 1);
+    }
+    return null;
+}
+function formatGregorianFull(d) {
+    return d.toLocaleDateString('ar-SA-u-ca-gregory-nu-latn', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+}
+
+function currentCityCoords() {
+    const c = SAUDI_CITIES.find(x => x.en === PRAYER_CONFIG.city) || SAUDI_CITIES[0];
+    return { lat: c.lat, lng: c.lng };
+}
+
+// حساب مواقيت يوم معيّن — مُصدَّرة عشان شاشة المسجد تستخدمها كمان
+function computeTimings(date, lat, lng) {
+    const params = adhan.CalculationMethod.UmmAlQura();
+    params.madhab = adhan.Madhab.Shafi;
+    if (toHijri(date).month === 9) params.ishaInterval = 120; // رمضان
+    const pt = new adhan.PrayerTimes(new adhan.Coordinates(lat, lng), date, params);
+    const dates = { Fajr: pt.fajr, Sunrise: pt.sunrise, Dhuhr: pt.dhuhr, Asr: pt.asr, Maghrib: pt.maghrib, Isha: pt.isha };
+    const text = {};
+    for (const k in dates) text[k] = fmtMosqueTime(dates[k]);
+    return { text, dates };
 }
 
 async function loadPrayerTimes() {
     const statusEl = document.getElementById('prayer-status');
     try {
-        const url = `https://api.aladhan.com/v1/timingsByCity?city=${encodeURIComponent(PRAYER_CONFIG.city)}&country=${encodeURIComponent(PRAYER_CONFIG.country)}&method=${PRAYER_CONFIG.method}`;
-        const res = await fetch(url);
-        const data = await res.json();
-        if (data.code !== 200) throw new Error('bad response');
-
-        todaysTimings = data.data.timings;
+        const { lat, lng } = currentCityCoords();
+        const today = new Date();
+        const t = computeTimings(today, lat, lng);
+        todaysTimings = t.text; todaysDates = t.dates; todaysKey = today.toDateString();
         PRAYER_ORDER.forEach(key => {
             const row = document.querySelector(`.prayer-row[data-prayer="${key}"] .p-time`);
-            if (row) row.textContent = (todaysTimings[key] || '--:--').split(' ')[0];
+            if (row) row.textContent = todaysTimings[key] || '--:--';
         });
-
-        const g = data.data.date.gregorian;
+        const h = toHijri(today);
         const hijriEl = document.getElementById('mf-date');
-        if (hijriEl) hijriEl.textContent = `${g.weekday.ar} ${g.day} ${g.month.ar} ${g.year}`;
-
+        if (hijriEl) hijriEl.textContent = `${formatGregorianFull(today)} • ${h.day} ${HIJRI_MONTHS_AR[h.month - 1]} ${h.year} هـ`;
         if (statusEl) statusEl.textContent = '';
         updateNextPrayer();
     } catch (e) {
-        if (statusEl) statusEl.textContent = '⚠️ تعذّر جلب مواقيت الصلاة — تحقق من الاتصال بالإنترنت';
+        console.error(e);
+        if (statusEl) statusEl.textContent = '⚠️ تعذّر حساب مواقيت الصلاة';
     }
 }
 
 function updateNextPrayer() {
-    if (!todaysTimings) return;
+    if (!todaysDates) return;
     const order = ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha']; // الشروق ليست وقت صلاة
     const now = new Date();
     let next = null;
     for (const key of order) {
-        const t = (todaysTimings[key] || '').split(' ')[0];
-        if (!t) continue;
-        const d = parseTimeToday(t);
-        if (d > now) { next = { key, date: d }; break; }
+        if (todaysDates[key] > now) { next = { key, date: todaysDates[key] }; break; }
     }
     if (!next) {
         // بعد العشاء: القادمة فجر الغد
-        const t = (todaysTimings.Fajr || '').split(' ')[0];
-        const d = parseTimeToday(t);
-        d.setDate(d.getDate() + 1);
-        next = { key: 'Fajr', date: d };
+        const { lat, lng } = currentCityCoords();
+        const tomorrow = new Date(now); tomorrow.setDate(tomorrow.getDate() + 1);
+        next = { key: 'Fajr', date: computeTimings(tomorrow, lat, lng).dates.Fajr };
     }
+    // يوم جديد (الصفحة مفتوحة من امبارح، زي شاشة المسجد)؟ نعيد الحساب
+    if (now.toDateString() !== todaysKey) { loadPrayerTimes(); return; }
 
     document.querySelectorAll('.prayer-row').forEach(r => r.classList.toggle('is-next', r.dataset.prayer === next.key));
     const nameEl = document.getElementById('next-prayer-name');
     const cdEl = document.getElementById('next-prayer-countdown');
     if (nameEl) nameEl.textContent = PRAYER_LABELS_AR[next.key];
 
-    const diffMs = next.date - now;
-    const totalSec = Math.max(0, Math.floor(diffMs / 1000));
+    const totalSec = Math.max(0, Math.floor((next.date - now) / 1000));
     const hh = Math.floor(totalSec / 3600);
     const mm = Math.floor((totalSec % 3600) / 60);
     const ss = totalSec % 60;
@@ -74,25 +108,11 @@ function updateNextPrayer() {
 
 function updateClock() {
     const el = document.getElementById('mf-clock');
-    if (!el) return;
-    const now = new Date();
-    const pad = n => String(n).padStart(2, '0');
-    el.textContent = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
+    if (el) el.textContent = fmtMosqueTime(new Date());
 }
 
-function showHadithOfDay() {
-    if (!localDbReady || !hadithEntries.length) return;
-    const dayIndex = Math.floor(Date.now() / 86400000); // نفس الحديث طوال اليوم، يتغيّر يوميًا
-    const h = hadithEntries[dayIndex % hadithEntries.length];
-    const box = document.getElementById('hadith-of-day');
-    const textEl = document.getElementById('hod-text');
-    const sourceEl = document.getElementById('hod-source');
-    if (!box || !textEl || !sourceEl) return;
-    const shortSource = h.bn.replace('صحيح ', '');
-    textEl.textContent = `"${h.a}"`;
-    sourceEl.textContent = `رواه ${shortSource}`;
-    box.style.display = 'block';
-}
+// حديث اليوم بقى بيتعرض من loadDailyContent() في musalli-quran-hadith.js
+function showHadithOfDay() {}
 
 // أيام الصيام المستحبة: الإثنين والخميس القادمين + الأيام البيض (13-14-15 من الشهر الهجري الحالي)
 function nextWeekday(targetDow) { // 0=الأحد ... 1=الإثنين ... 4=الخميس
@@ -107,42 +127,31 @@ function formatGregorian(d) {
 
 async function computeFastingDays() {
     const box = document.getElementById('fasting-content');
-    box.innerHTML = 'جارٍ الحساب...';
     try {
         const monday = nextWeekday(1);
         const thursday = nextWeekday(4);
-
-        // نجيب التاريخ الهجري الحالي لحساب الأيام البيض (13-14-15) للشهر الهجري الجاري
-        const todayStr = new Date().toISOString().slice(0, 10).split('-').reverse().join('-');
-        const hRes = await fetch(`https://api.aladhan.com/v1/gToH/${todayStr}`);
-        const hData = await hRes.json();
-        const hMonth = hData.data.hijri.month.number;
-        const hYear = hData.data.hijri.year;
-        const hDay = parseInt(hData.data.hijri.day, 10);
-
-        let targetMonth = hMonth, targetYear = hYear;
-        if (hDay > 15) { // الأيام البيض فاتت لهذا الشهر — نحسب لشهر هجري قادم
-            targetMonth = hMonth === 12 ? 1 : hMonth + 1;
-            targetYear = hMonth === 12 ? hYear + 1 : hYear;
+        const now = new Date();
+        const h = toHijri(now);
+        // الأيام البيض: لو إحنا فيها دلوقتي نعرضها، وإلا أول 13 هجري جاي
+        const start = new Date(now); start.setHours(12, 0, 0, 0);
+        if (h.day >= 13 && h.day <= 15) start.setDate(start.getDate() - (h.day - 13));
+        let first = null;
+        for (let i = 0, d = new Date(start); i < 40; i++, d.setDate(d.getDate() + 1)) {
+            if (toHijri(d).day === 13) { first = new Date(d); break; }
         }
-
-        const whiteDaysPromises = [13, 14, 15].map(d =>
-            fetch(`https://api.aladhan.com/v1/hToG/${String(d).padStart(2,'0')}-${String(targetMonth).padStart(2,'0')}-${targetYear}`).then(r => r.json())
-        );
-        const whiteDaysData = await Promise.all(whiteDaysPromises);
-        const whiteDaysGregorian = whiteDaysData.map(d => {
-            const g = d.data.gregorian;
-            return `${g.day} ${g.month.ar}`;
-        });
-
+        let whiteLabel = '—', monthName = HIJRI_MONTHS_AR[h.month - 1];
+        if (first) {
+            const days = [0, 1, 2].map(i => { const d = new Date(first); d.setDate(d.getDate() + i); return d; });
+            whiteLabel = days.map(d => d.toLocaleDateString('ar-SA-u-ca-gregory-nu-latn', { day: 'numeric', month: 'long' })).join(' • ');
+            monthName = HIJRI_MONTHS_AR[toHijri(first).month - 1];
+        }
         box.innerHTML = `
             <div class="fasting-row"><span class="fname">الإثنين القادم</span><span class="fdate">${formatGregorian(monday)}</span></div>
             <div class="fasting-row"><span class="fname">الخميس القادم</span><span class="fdate">${formatGregorian(thursday)}</span></div>
-            <div class="fasting-row"><span class="fname">الأيام البيض (13-15 ${hData.data.hijri.month.ar})</span><span class="fdate">${whiteDaysGregorian.join(' • ')}</span></div>
+            <div class="fasting-row"><span class="fname">الأيام البيض (13-15 ${monthName})</span><span class="fdate">${whiteLabel}</span></div>
         `;
     } catch (e) {
-        box.innerHTML = '⚠️ تعذّر حساب الأيام البيض (مشكلة اتصال) — إليك الإثنين والخميس القادمين فقط: ' +
-            formatGregorian(nextWeekday(1)) + '، ' + formatGregorian(nextWeekday(4));
+        box.innerHTML = 'الإثنين والخميس القادمين: ' + formatGregorian(nextWeekday(1)) + '، ' + formatGregorian(nextWeekday(4));
     }
 }
 
@@ -151,62 +160,31 @@ let calendarLoaded = false;
 async function loadIslamicEvents() {
     calendarLoaded = true;
     const box = document.getElementById('events-content');
-    box.innerHTML = 'جارٍ التحميل...';
-    try {
-        const todayStr = new Date().toISOString().slice(0, 10).split('-').reverse().join('-');
-        const hRes = await fetch(`https://api.aladhan.com/v1/gToH/${todayStr}`);
-        if (!hRes.ok) throw new Error('hijri-fetch-failed');
-        const hData = await hRes.json();
-        const curYear = hData.data.hijri.year;
+    const EVENTS = [
+        { name: 'رأس السنة الهجرية', day: 1, month: 1 },
+        { name: 'يوم عاشوراء', day: 10, month: 1 },
+        { name: 'بداية رمضان', day: 1, month: 9 },
+        { name: 'العشر الأواخر من رمضان', day: 21, month: 9 },
+        { name: 'عيد الفطر', day: 1, month: 10 },
+        { name: 'يوم عرفة', day: 9, month: 12 },
+        { name: 'عيد الأضحى', day: 10, month: 12 }
+    ];
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    const results = EVENTS.map(ev => {
+        const f = hijriToGregorianFrom(ev.day, ev.month, today);
+        if (!f) return null;
+        const g = new Date(f.date); g.setHours(0, 0, 0, 0);
+        return { ...ev, daysLeft: Math.round((g - today) / 86400000),
+            gLabel: formatGregorianFull(g), hLabel: `${ev.day} ${HIJRI_MONTHS_AR[ev.month - 1]} ${f.hYear} هـ` };
+    }).filter(Boolean).sort((a, b) => a.daysLeft - b.daysLeft);
 
-        const EVENTS = [
-            { name: 'رأس السنة الهجرية', day: 1, month: 1 },
-            { name: 'يوم عاشوراء', day: 10, month: 1 },
-            { name: 'بداية رمضان', day: 1, month: 9 },
-            { name: 'العشر الأواخر من رمضان', day: 21, month: 9 },
-            { name: 'عيد الفطر', day: 1, month: 10 }
-        ];
-
-        // نجلب كل حدث بشكل متتابع (لا بالتوازي) لتفادي حظر/تقييد الـ API عند إرسال طلبات كثيرة دفعة واحدة
-        const results = [];
-        for (const ev of EVENTS) {
-            let found = null;
-            for (const yearTry of [curYear, curYear + 1]) {
-                try {
-                    const res = await fetch(`https://api.aladhan.com/v1/hToG/${String(ev.day).padStart(2,'0')}-${String(ev.month).padStart(2,'0')}-${yearTry}`);
-                    if (!res.ok) continue;
-                    const data = await res.json();
-                    const g = data.data.gregorian;
-                    const gDate = new Date(`${g.year}-${g.month.number}-${g.day}`);
-                    const now = new Date(); now.setHours(0,0,0,0);
-                    if (gDate >= now) {
-                        const daysLeft = Math.round((gDate - now) / 86400000);
-                        found = { ...ev, daysLeft, gLabel: `${g.weekday.ar}، ${g.day} ${g.month.ar} ${g.year}`, hLabel: `${ev.day} ${data.data.hijri.month.ar} ${yearTry} هـ` };
-                        break;
-                    }
-                } catch (innerErr) {
-                    // تجاهل فشل هذا الحدث بالذات وجرّب السنة التالية أو الحدث التالي
-                }
-            }
-            results.push(found);
-        }
-
-        const validResults = results.filter(Boolean);
-        if (!validResults.length) {
-            box.innerHTML = '⚠️ تعذّر تحميل الأحداث الإسلامية — تحقق من الاتصال بالإنترنت.';
-            return;
-        }
-
-        box.innerHTML = validResults.map(r => `
-            <div class="event-card">
-                <div class="event-badge"><span class="num">${r.daysLeft}</span><span class="lbl">يوم</span></div>
-                <div class="event-info">
-                    <div class="ename">${r.name}</div>
-                    <div class="edate">${r.hLabel} • ${r.gLabel}</div>
-                </div>
+    box.innerHTML = results.map(r => `
+        <div class="event-card">
+            <div class="event-badge"><span class="num">${r.daysLeft}</span><span class="lbl">يوم</span></div>
+            <div class="event-info">
+                <div class="ename">${r.name}</div>
+                <div class="edate">${r.hLabel} • ${r.gLabel}</div>
             </div>
-        `).join('');
-    } catch (e) {
-        box.innerHTML = '⚠️ تعذّر تحميل الأحداث الإسلامية — تحقق من الاتصال بالإنترنت.';
-    }
+        </div>
+    `).join('') + '<div class="qh-note" style="margin-top:8px">حسب تقويم أم القرى — قد يختلف يوم أو يومين عن رؤية الهلال الرسمية.</div>';
 }

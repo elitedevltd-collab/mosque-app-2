@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>لوحة الإدارة — بوابة المسجد</title>
+    <meta name="robots" content="noindex">
+    <meta name="theme-color" content="#1d5240">
+    <link rel="icon" href="./icons/icon-192.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Manrope:wght@500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="./css/tokens.css">
+    <link rel="stylesheet" href="./css/base.css">
+    <link rel="stylesheet" href="./css/components.css">
+    <link rel="stylesheet" href="./css/admin.css">
+</head>
+<body>
+<div class="adm">
+    <header class="adm-head">
+        <h1>🛠️ لوحة إدارة بوابة المسجد</h1>
+        <div id="adm-user" class="adm-user"></div>
+    </header>
+
+    <!-- الدخول -->
+    <section class="card card-pad" id="adm-login">
+        <p><strong>🔒 دخول مدير النظام</strong></p>
+        <label class="field-label" for="a-email">البريد الإلكتروني</label>
+        <input type="email" id="a-email" class="input" autocomplete="username">
+        <label class="field-label" for="a-pass">كلمة المرور</label>
+        <input type="password" id="a-pass" class="input" autocomplete="current-password">
+        <button class="btn btn-primary btn-block" style="margin-top:12px" id="a-login-btn">دخول</button>
+        <div id="a-login-status" class="adm-msg"></div>
+    </section>
+
+    <!-- التطبيق -->
+    <main id="adm-app" hidden>
+        <section class="card card-pad">
+            <div class="adm-row">
+                <h2>المساجد <span id="m-count" class="muted"></span></h2>
+                <input id="m-filter" class="input" placeholder="بحث بالاسم أو المعرّف أو المدينة" style="max-width:320px">
+                <button class="btn btn-primary" id="m-new">➕ مسجد جديد</button>
+            </div>
+            <div class="adm-stats" id="m-stats"></div>
+            <table class="adm-table">
+                <thead><tr><th>المسجد</th><th>المعرّف</th><th>المدينة</th><th>الاشتراك</th><th>ينتهي</th><th></th></tr></thead>
+                <tbody id="m-rows"></tbody>
+            </table>
+        </section>
+
+        <!-- محرر المسجد -->
+        <section class="card card-pad" id="ed" hidden>
+            <div class="adm-row"><h2 id="ed-title">مسجد</h2><button class="btn btn-secondary" id="ed-close">إغلاق</button></div>
+
+            <h3>البيانات الأساسية</h3>
+            <div class="grid2">
+                <label>المعرّف (في الرابط — لا يتغير بعد الطباعة)<input id="f-id" class="input" dir="ltr" placeholder="al-salamah"></label>
+                <label>الاسم بالعربي<input id="f-name" class="input"></label>
+                <label>الاسم بالإنجليزي<input id="f-nameEn" class="input" dir="ltr"></label>
+                <label>المدينة<input id="f-city" class="input"></label>
+                <label>خط العرض (lat)<input id="f-lat" class="input" dir="ltr" inputmode="decimal"></label>
+                <label>خط الطول (lng)<input id="f-lng" class="input" dir="ltr" inputmode="decimal"></label>
+                <label>نطاق الترجمة في التطبيق (متر)<input id="f-radius" class="input" type="number" min="50" max="5000" value="500"></label>
+                <label>📍 رابط جوجل ماب (اختياري — يملأ الإحداثيات)<input id="f-maps" class="input" dir="ltr" placeholder="https://maps.google.com/...@21.54,39.17"></label>
+                <label>المنطقة الزمنية<select id="f-tz" class="input"></select></label>
+                <label>طريقة حساب المواقيت<select id="f-method" class="input"></select></label>
+            </div>
+            <label class="chk"><input type="checkbox" id="f-geo"> إلزام الموقع: الترجمة الفورية في التطبيق تظهر بس جوه نطاق المسجد</label>
+            <p class="muted small">في مرحلة الاختبار سيبه مقفول. لما يتفعّل، اللي برة النطاق بيشوف المواقيت والمكتبة بس من غير بث الخطبة.</p>
+            <div class="langs" id="f-langs"></div>
+
+            <h3>الإقامة وشاشات المسجد</h3>
+            <label class="chk"><input type="checkbox" id="f-iq-on"> تفعيل عدّاد الإقامة التلقائي على الشاشات</label>
+            <div class="grid5" id="f-iq">
+                <label>الفجر<input data-p="fajr" class="input" type="number" min="0" max="60" value="25"></label>
+                <label>الظهر<input data-p="dhuhr" class="input" type="number" min="0" max="60" value="20"></label>
+                <label>العصر<input data-p="asr" class="input" type="number" min="0" max="60" value="20"></label>
+                <label>المغرب<input data-p="maghrib" class="input" type="number" min="0" max="60" value="10"></label>
+                <label>العشاء<input data-p="isha" class="input" type="number" min="0" max="60" value="20"></label>
+            </div>
+            <div class="grid2">
+                <label>مدة "الصلاة قائمة" (دقيقة)<input id="f-pm" class="input" type="number" min="5" max="30" value="12"></label>
+                <label>مدة أذكار ما بعد الصلاة (دقيقة، 0 = بدون)<input id="f-am" class="input" type="number" min="0" max="30" value="10"></label>
+            </div>
+            <button class="btn btn-primary" id="ed-save">💾 حفظ بيانات المسجد</button>
+            <div class="adm-msg" id="ed-msg"></div>
+
+            <h3>الاشتراك</h3>
+            <div id="p-now" class="plan-now"></div>
+            <div class="plan-btns">
+                <button class="btn btn-secondary" data-plan="trial14">تجربة 14 يوم</button>
+                <button class="btn btn-secondary" data-plan="quarterly">ربع سنوي (+3 شهور)</button>
+                <button class="btn btn-secondary" data-plan="semiannual">نصف سنوي (+6 شهور)</button>
+                <button class="btn btn-secondary" data-plan="annual">سنوي (+12 شهر)</button>
+                <button class="btn btn-secondary" data-plan="free">🤝 مجاني (خيري)</button>
+                <button class="btn btn-danger" data-plan="suspend">⛔ إيقاف</button>
+            </div>
+            <label>ملاحظة (رقم الفاتورة / طريقة الدفع)<input id="p-note" class="input" maxlength="300"></label>
+            <p class="muted small">التجديد بيتضاف على تاريخ الانتهاء الحالي لو لسه ساري، وإلا من النهارده.</p>
+            <div class="adm-msg" id="p-msg"></div>
+
+            <h3>أدمن المسجد (الإمام / المسؤول)</h3>
+            <div id="ad-list" class="ad-list"></div>
+            <div class="adm-row">
+                <input id="ad-uid" class="input" dir="ltr" placeholder="User UID من Firebase → Authentication → Users">
+                <button class="btn btn-primary" id="ad-add">إضافة</button>
+            </div>
+            <p class="muted small">ليه UID مش إيميل؟ البحث بالإيميل محتاج سيرفر بصلاحيات كاملة — قرار مقصود عشان ما نحطش مفاتيح سرية في المتصفح.</p>
+            <div class="adm-msg" id="ad-msg"></div>
+
+            <h3>الروابط</h3>
+            <div id="links" class="links"></div>
+        </section>
+    </main>
+</div>
+<script src="./js/config.js"></script>
+<script src="./js/admin-app.js"></script>
+</body>
+</html>

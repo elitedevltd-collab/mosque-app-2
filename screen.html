@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>شاشة المسجد</title>
+    <meta name="theme-color" content="#06281E">
+    <link rel="icon" href="./icons/icon-192.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Cairo:wght@400;600;700;800&family=Manrope:wght@600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="./css/screen.css">
+</head>
+<!--
+  شاشة المسجد (تليفزيون / شاشة سمارت) — عرض فقط
+    screen.html?m=<معرّف المسجد>&lang=en
+  الأوضاع: عادي (مواقيت + أحاديث) • انتظار الإقامة • الصلاة قائمة • أذكار ما بعد الصلاة • خطبة الجمعة
+  كل الحساب على الجهاز — القاعدة بتتقرا بس لإعدادات المسجد وزرار الإمام وبث الخطبة.
+-->
+<body class="mode-normal">
+    <div class="pattern" aria-hidden="true"></div>
+
+    <header class="top">
+        <div class="mosque">
+            <div class="mosque-name" id="mosque-name">🕌</div>
+            <div class="dates" id="dates"></div>
+        </div>
+        <div class="clock num" id="clock">--:--</div>
+    </header>
+
+    <!-- عادي -->
+    <section class="mode" id="mode-normal">
+        <div class="next" id="next-box">
+            <div class="next-label">الصلاة القادمة</div>
+            <div class="next-name" id="next-name">—</div>
+            <div class="next-count num" id="next-count">--:--</div>
+        </div>
+        <div class="prayers" id="prayers"></div>
+        <article class="hadith" id="hadith">
+            <div class="hadith-tag">قال رسول الله ﷺ</div>
+            <div class="hadith-text" id="hadith-text"></div>
+            <div class="hadith-src" id="hadith-src"></div>
+        </article>
+    </section>
+
+    <!-- انتظار الإقامة -->
+    <section class="mode" id="mode-iqama">
+        <div class="iq-title" id="iq-title">إقامة الصلاة بعد</div>
+        <div class="iq-count num" id="iq-count">--:--</div>
+        <div class="iq-note">نرجو إغلاق الجوال • استووا واعتدلوا</div>
+    </section>
+
+    <!-- الصلاة قائمة -->
+    <section class="mode" id="mode-prayer">
+        <div class="pr-text">الصلاة قائمة</div>
+    </section>
+
+    <!-- الأذكار -->
+    <section class="mode" id="mode-adhkar">
+        <div class="ad-title">أذكار ما بعد الصلاة</div>
+        <div class="ad-text" id="ad-text"></div>
+        <div class="ad-src" id="ad-src"></div>
+        <div class="ad-dots" id="ad-dots"></div>
+    </section>
+
+    <!-- خطبة الجمعة -->
+    <section class="mode" id="mode-khutbah">
+        <div class="kh-block" id="kh-ar-wrap">
+            <div class="kh-label">الخطبة</div>
+            <div class="kh-text kh-ar" id="kh-ar">...</div>
+        </div>
+        <div class="kh-block">
+            <div class="kh-label" id="kh-tr-label">Translation</div>
+            <div class="kh-text" id="kh-tr">...</div>
+        </div>
+        <aside class="kh-quote" id="kh-quote" hidden>
+            <div class="kh-quote-src" id="kh-quote-src"></div>
+            <div class="kh-quote-ar" id="kh-quote-ar"></div>
+            <div class="kh-quote-tr" id="kh-quote-tr"></div>
+        </aside>
+    </section>
+
+    <footer class="status"><span class="dot" id="dot"></span><span id="status-text"></span></footer>
+
+    <script src="./js/vendor/adhan.umd.min.js"></script>
+    <script src="./js/config.js"></script>
+    <script src="./js/reader-auth.js"></script>
+    <script src="./js/live-client.js"></script>
+    <script src="./js/screen-schedule.js"></script>
+    <script src="./js/screen-app.js"></script>
+</body>
+</html>

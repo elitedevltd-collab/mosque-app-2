@@ -35,13 +35,7 @@
 
                 <div class="lang-field">
                     <label class="field-label" for="lang-select">لغة الترجمة</label>
-                    <select id="lang-select" class="select" onchange="changeLanguage()">
-                        <option value="en" data-rtl="false">English (الإنجليزية)</option>
-                        <option value="ur" data-rtl="true">اردو (الأوردو)</option>
-                        <option value="tr" data-rtl="false">Türkçe (التركية)</option>
-                        <option value="bn" data-rtl="false">বাংলা (البنغالية)</option>
-                        <option value="id" data-rtl="false">Bahasa Indonesia (الإندونيسية)</option>
-                    </select>
+                    <select id="lang-select" class="select" onchange="changeLanguage()"></select>
                 </div>
 
                 <div class="display-controls">
@@ -66,8 +60,7 @@
 
             <section class="card card-pad qh-card" id="qh-card" aria-labelledby="qh-title">
                 <div class="card-title" id="qh-title">📖 آيات وأحاديث ذُكرت في الخطبة</div>
-                <div id="db-status"></div>
-                <div id="quran-hadith-log" aria-live="polite">
+                                <div id="quran-hadith-log" aria-live="polite">
                     <div class="qh-empty" id="qh-empty">لم تُذكر آية قرآنية أو حديث نبوي حتى الآن...</div>
                 </div>
             </section>
@@ -75,13 +68,13 @@
 
         <div id="tab-knowledge" class="app-page">
             <section class="card card-pad knowledge-card quran" aria-labelledby="quran-of-day-title">
-                <h3 id="quran-of-day-title">📖 آية وتدبّر اليوم (أونلاين)</h3>
+                <h3 id="quran-of-day-title">📖 آية وتدبّر اليوم </h3>
                 <div class="content" id="quran-text">«إِنَّ مَعَ الْعُسْرِ يُسْرًا»</div>
                 <span class="source-tag" id="quran-source">سورة الشرح - الآية 6</span>
             </section>
 
             <section class="card card-pad knowledge-card hadith" aria-labelledby="hadith-of-day-title" style="margin-top: var(--space-md);">
-                <h3 id="hadith-of-day-title">✨ من السُنّة المطهرة (أونلاين)</h3>
+                <h3 id="hadith-of-day-title">✨ من السُنّة المطهرة </h3>
                 <div class="content" id="hadith-text">قال ﷺ: «مَنْ سَلَكَ طَرِيقًا يَلْتَمِسُ فِيهِ عِلْمًا سَهَّلَ اللَّهُ لَهُ بِهِ طَرِيقًا إِلَى الْجَنَّةِ»</div>
                 <span class="source-tag" id="hadith-source">رواه مسلم</span>
             </section>
@@ -107,6 +100,11 @@
                 <div id="hadith-loading" class="loading-row" style="display:none;"><span class="spinner"></span></div>
                 <div id="hadith-search-result" class="search-result-box"></div>
             </section>
+            <p class="sources-note" style="font-size:12px;opacity:.7;text-align:center;margin:12px 8px;line-height:1.8">
+                المصادر: نص القرآن وترجمة Saheeh International من <a href="https://tanzil.net" target="_blank" rel="noopener">Tanzil.net</a> •
+                نصوص وترجمات صحيحي البخاري ومسلم بصياغة <a href="https://sunnah.com" target="_blank" rel="noopener">Sunnah.com</a> •
+                للاستخدام غير التجاري
+            </p>
         </div>
 
         <div id="tab-tools" class="app-page">
@@ -264,6 +262,11 @@
         </div>
     </div>
 
+    <script src="./js/vendor/adhan.umd.min.js"></script>
+    <script src="./js/config.js"></script>
+    <script src="./js/detect-engine.js"></script>
+    <script src="./js/reader-auth.js"></script>
+    <script src="./js/live-client.js"></script>
     <script src="./js/musalli-settings.js"></script>
     <script src="./js/musalli-prayer.js"></script>
     <script src="./js/musalli-qibla.js"></script>
