@@ -62,7 +62,11 @@
                 <label>خط الطول (lng)<input id="f-lng" class="input" dir="ltr" inputmode="decimal"></label>
                 <label>نطاق الترجمة في التطبيق (متر)<input id="f-radius" class="input" type="number" min="50" max="5000" value="500"></label>
                 <label>📍 رابط جوجل ماب (اختياري — يملأ الإحداثيات)<input id="f-maps" class="input" dir="ltr" placeholder="https://maps.google.com/...@21.54,39.17"></label>
+                <label>المنطقة الزمنية<select id="f-tz" class="input"></select></label>
+                <label>طريقة حساب المواقيت<select id="f-method" class="input"></select></label>
             </div>
+            <label class="chk"><input type="checkbox" id="f-geo"> إلزام الموقع: الترجمة الفورية في التطبيق تظهر بس جوه نطاق المسجد</label>
+            <p class="muted small">في مرحلة الاختبار سيبه مقفول. لما يتفعّل، اللي برة النطاق بيشوف المواقيت والمكتبة بس من غير بث الخطبة.</p>
             <div class="langs" id="f-langs"></div>
 
             <h3>الإقامة وشاشات المسجد</h3>

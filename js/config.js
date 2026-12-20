@@ -58,6 +58,32 @@ const DB_PATHS = {
     userMosques: (uid) => `userMosques/${uid}`
 };
 
+// طرق حساب المواقيت المدعومة (مكتبة adhan) — لكل مسجد في mosques/{mid}/method
+const PRAYER_METHODS = {
+    ummalqura: { label: 'أم القرى (السعودية)', fn: 'UmmAlQura' },
+    egyptian: { label: 'الهيئة المصرية العامة للمساحة (مصر)', fn: 'Egyptian' },
+    mwl: { label: 'رابطة العالم الإسلامي', fn: 'MuslimWorldLeague' },
+    kuwait: { label: 'الكويت', fn: 'Kuwait' },
+    qatar: { label: 'قطر', fn: 'Qatar' },
+    dubai: { label: 'دبي', fn: 'Dubai' }
+};
+// المناطق الزمنية المسموحة (كل مسجد بتوقيته — مهم لو المسجد برة السعودية)
+const MOSQUE_TIMEZONES = { 'Asia/Riyadh': 'السعودية', 'Africa/Cairo': 'مصر', 'Asia/Dubai': 'الإمارات', 'Asia/Kuwait': 'الكويت',
+    'Asia/Qatar': 'قطر', 'Asia/Bahrain': 'البحرين', 'Asia/Muscat': 'عُمان', 'Asia/Amman': 'الأردن' };
+
+// يطبّق توقيت المسجد على كل الحسابات في الصفحة (بيتنادي بعد قراءة mosques/{mid})
+function applyMosqueTimezone(cfg) {
+    if (cfg && MOSQUE_TIMEZONES[cfg.tz]) APP_CONFIG.timeZone = cfg.tz;
+}
+// معاملات حساب المواقيت لمسجد معيّن (طريقة الحساب + العصر على الجمهور + عشاء رمضان لأم القرى)
+function prayerParamsFor(cfg, hijriMonth) {
+    const m = PRAYER_METHODS[(cfg && cfg.method) || ''] || (APP_CONFIG.timeZone === 'Africa/Cairo' ? PRAYER_METHODS.egyptian : PRAYER_METHODS.ummalqura);
+    const params = adhan.CalculationMethod[m.fn]();
+    params.madhab = adhan.Madhab.Shafi;
+    if (m.fn === 'UmmAlQura' && hijriMonth === 9) params.ishaInterval = 120;
+    return params;
+}
+
 // "HH:MM" بتوقيت المسجد لأي Date
 function fmtMosqueTime(d) {
     return new Intl.DateTimeFormat('en-GB', { timeZone: APP_CONFIG.timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(d);

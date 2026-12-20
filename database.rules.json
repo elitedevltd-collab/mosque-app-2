@@ -51,6 +51,15 @@
         "adhkarMinutes": {
           ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 30"
         },
+        "geofence": {
+          ".validate": "newData.isBoolean()"
+        },
+        "tz": {
+          ".validate": "newData.isString() && newData.val().matches(/^(Asia\\/Riyadh|Africa\\/Cairo|Asia\\/Dubai|Asia\\/Kuwait|Asia\\/Qatar|Asia\\/Bahrain|Asia\\/Muscat|Asia\\/Amman)$/)"
+        },
+        "method": {
+          ".validate": "newData.isString() && newData.val().matches(/^(ummalqura|egyptian|mwl|kuwait|qatar|dubai)$/)"
+        },
         "$other": {
           ".validate": false
         }

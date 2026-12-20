@@ -38,12 +38,15 @@ superAdmins/{uid}: true            ← مديري النظام (من الكون�
 mosques/{mid}                      ← إعدادات المسجد — قراءة لأي مستخدم/ضيف، كتابة لمدير النظام
     name, nameEn, city, lat, lng
     radiusM          : نطاق الترجمة الفورية في التطبيق (الافتراضي 500م)
+    geofence         : true = الترجمة في التطبيق جوه النطاق بس • false (افتراضي في مرحلة الاختبار) = من أي مكان
+    tz               : المنطقة الزمنية (Asia/Riyadh افتراضي، Africa/Cairo …) — كل الساعات والمواقيت بتتعرض بيها
+    method           : طريقة الحساب ummalqura | egyptian | mwl | kuwait | qatar | dubai
     langs{en:true}   : لغات الترجمة
     iqama            : اختياري { enabled, fajr, dhuhr, asr, maghrib, isha } بالدقايق بعد الأذان
     prayerMinutes    : مدة "الصلاة قائمة" (افتراضي 12)
     adhkarMinutes    : مدة الأذكار بعد الصلاة (افتراضي 10، و0 = بدون)
 
-mosquesIndex/{mid}                 ← نسخة مختصرة (name, lat, lng, radiusM) لـ "أقرب مسجد" في التطبيق
+mosquesIndex/{mid}                 ← نسخة مختصرة (name, lat, lng, radiusM, geofence) لـ "أقرب مسجد" في التطبيق
 
 plans/{mid}                        ← اشتراك المسجد (B2B) — يقراه مدير النظام وأدمن المسجد بس
     status : trial | active | free | suspended

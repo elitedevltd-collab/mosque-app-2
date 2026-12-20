@@ -148,6 +148,11 @@
         $('f-id').value = mid || ''; $('f-id').disabled = !!mid;
         $('f-name').value = m.name || ''; $('f-nameEn').value = m.nameEn || ''; $('f-city').value = m.city || '';
         $('f-lat').value = m.lat ?? ''; $('f-lng').value = m.lng ?? ''; $('f-radius').value = m.radiusM || 500; $('f-maps').value = '';
+        $('f-tz').innerHTML = Object.entries(MOSQUE_TIMEZONES).map(([k, v]) => `<option value="${k}">${v} — ${k}</option>`).join('');
+        $('f-method').innerHTML = Object.entries(PRAYER_METHODS).map(([k, v]) => `<option value="${k}">${esc(v.label)}</option>`).join('');
+        $('f-tz').value = m.tz || 'Asia/Riyadh';
+        $('f-method').value = m.method || ($('f-tz').value === 'Africa/Cairo' ? 'egyptian' : 'ummalqura');
+        $('f-geo').checked = m.geofence === true;
         const langs = m.langs || Object.fromEntries(APP_CONFIG.languages.map(l => [l.code, true]));
         $('f-langs').innerHTML = APP_CONFIG.languages.map(l => `<label class="chk"><input type="checkbox" data-lang="${l.code}" ${langs[l.code] ? 'checked' : ''}> ${esc(l.label)}</label>`).join('');
         const iq = m.iqama || {};
@@ -181,6 +186,8 @@
             || url.match(/^\s*(-?\d+\.\d+)\s*,\s*(-?\d+\.\d+)\s*$/);
         return m ? { lat: Number(m[1]), lng: Number(m[2]) } : null;
     }
+    // تغيير الدولة بيقترح طريقة الحساب المناسبة
+    $('f-tz').addEventListener('change', () => { $('f-method').value = $('f-tz').value === 'Africa/Cairo' ? 'egyptian' : 'ummalqura'; });
     $('f-maps').addEventListener('input', () => {
         const c = parseMaps($('f-maps').value);
         if (c) { $('f-lat').value = c.lat; $('f-lng').value = c.lng; }
@@ -201,10 +208,11 @@
         const langs = {}; document.querySelectorAll('[data-lang]').forEach(c => { if (c.checked) langs[c.dataset.lang] = true; });
         const radiusM = Math.max(50, Math.min(5000, Number($('f-radius').value) || 500));
         const m = { name: $('f-name').value.trim(), lat, lng, radiusM, langs, iqama,
+            tz: $('f-tz').value, method: $('f-method').value, geofence: $('f-geo').checked,
             prayerMinutes: Math.max(5, Math.min(30, Number($('f-pm').value) || 12)), adhkarMinutes: Math.max(0, Math.min(30, Number($('f-am').value) || 0)) };
         if ($('f-nameEn').value.trim()) m.nameEn = $('f-nameEn').value.trim();
         if ($('f-city').value.trim()) m.city = $('f-city').value.trim();
-        const updates = { [`mosques/${id}`]: m, [`mosquesIndex/${id}`]: { name: m.name, lat, lng, radiusM } };
+        const updates = { [`mosques/${id}`]: m, [`mosquesIndex/${id}`]: { name: m.name, lat, lng, radiusM, geofence: m.geofence } };
         // مسجد جديد = تجربة 14 يوم تلقائيًا (تقدر تغيّرها بعدها)
         if (!current) updates[`plans/${id}`] = { status: 'trial', tier: 'trial', until: Date.now() + 14 * 86400000, updatedAt: Date.now() };
         try {

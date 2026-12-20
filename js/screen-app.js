@@ -46,14 +46,16 @@
     }
 
     // ===== المواقيت =====
+    function hijriMonthOf(d) {
+        return Number(new Intl.DateTimeFormat('en-u-ca-islamic-umalqura-nu-latn', { timeZone: APP_CONFIG.timeZone, month: 'numeric' }).format(d));
+    }
     function computeTimes(now) {
-        const params = adhan.CalculationMethod.UmmAlQura();
-        params.madhab = adhan.Madhab.Shafi;
+        const params = prayerParamsFor(cfg, hijriMonthOf(now));
         const t = new adhan.PrayerTimes(new adhan.Coordinates(coords.lat, coords.lng), now, params);
         return { fajr: t.fajr, sunrise: t.sunrise, dhuhr: t.dhuhr, asr: t.asr, maghrib: t.maghrib, isha: t.isha };
     }
     function ensureTimes(now) {
-        const key = mosqueDayKey(now) + '|' + coords.lat + ',' + coords.lng;
+        const key = mosqueDayKey(now) + '|' + coords.lat + ',' + coords.lng + '|' + (cfg.method || '') + '|' + APP_CONFIG.timeZone;
         if (key !== timesKey) { times = computeTimes(now); timesKey = key; renderPrayers(); }
     }
     function renderPrayers() {
@@ -153,6 +155,7 @@
             const m = await readOnce(DB_PATHS.mosque(mid));
             if (m) {
                 cfg = m;
+                applyMosqueTimezone(m);
                 $('mosque-name').textContent = '🕌 ' + (m.name || mid);
                 if (typeof m.lat === 'number' && typeof m.lng === 'number') coords = { lat: m.lat, lng: m.lng };
                 timesKey = ''; tick();
